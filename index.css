@@ -1,0 +1,101 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* 你原来在 index.html 里的滚动条样式也可以放这里（可选） */
+/* Custom Scrollbar for Webkit */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #f1f1f1;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* 订单详情弹层：底部滑入动画，避免打开时闪一下 */
+@keyframes bottom-sheet-slide-up {
+  from { transform: translateY(100%); opacity: 1; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes backdrop-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* react-calendar 苹果风格覆盖 */
+.calendar-apple .react-calendar {
+  width: 100%;
+  max-width: 320px;
+  background: transparent;
+  border: none;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 15px;
+}
+.calendar-apple .react-calendar__navigation {
+  height: 44px;
+  margin-bottom: 8px;
+}
+.calendar-apple .react-calendar__navigation button {
+  color: #1c1c1e;
+  font-size: 15px;
+  font-weight: 600;
+  min-width: 44px;
+}
+.calendar-apple .react-calendar__navigation button:enabled:hover,
+.calendar-apple .react-calendar__navigation button:enabled:focus {
+  background: #f2f2f7;
+  border-radius: 8px;
+}
+.calendar-apple .react-calendar__month-view__weekdays__weekday {
+  color: #8e8e93;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 8px 0;
+}
+.calendar-apple .react-calendar__tile {
+  padding: 8px;
+  border-radius: 10px;
+  font-size: 15px;
+  color: #1c1c1e;
+}
+.calendar-apple .react-calendar__tile:enabled:hover,
+.calendar-apple .react-calendar__tile:enabled:focus {
+  background: #f2f2f7;
+}
+.calendar-apple .react-calendar__tile--active {
+  background: #007AFF !important;
+  color: #fff !important;
+}
+.calendar-apple .react-calendar__tile--now {
+  background: #e5e5ea;
+  font-weight: 600;
+}
+.calendar-apple .react-calendar__month-view__days__day--neighboringMonth {
+  color: #c7c7cc;
+}
+
+/* 顾客信息跑马灯：自右向左循环滚动 */
+@keyframes marquee-left {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+.animate-marquee {
+  display: inline-flex;
+  white-space: nowrap;
+  animation: marquee-left 15s linear infinite;
+}
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
