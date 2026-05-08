@@ -10,20 +10,23 @@ import { UserManagement } from './views/UserManagement';
 import { WeChatAdmin } from './views/WeChatAdmin';
 import { RoleManagement } from './views/RoleManagement';
 import { User, Role, Order, OrderStatus } from './types';
-import { Lock } from 'lucide-react';
+import { Lock, Eye, EyeOff } from 'lucide-react';
 import { authApi, orderApi, userApi, setUnauthorizedHandler } from './api';
 import { RefreshAlertsContext } from './context/RefreshAlertsContext';
 import { ORDER_LIST_RESTORE_KEY, type OrderListRestoreV1 } from './constants';
+import { CustomDialogProvider, DialogContextCapture } from './components/CustomDialog';
 
-// Login Component (Inline for simplicity)
+// ── Login Component ─────────────────────────────────────────
 const Login: React.FC<{ onLogin: () => void | Promise<void> }> = ({ onLogin }) => {
-  const [username, setUsername] = useState('admin');
-  const [password, setPassword] = useState('admin');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError('');
     try {
       setLoading(true);
       const result = await authApi.login(username, password);
@@ -33,75 +36,80 @@ const Login: React.FC<{ onLogin: () => void | Promise<void> }> = ({ onLogin }) =
       localStorage.setItem('permissions', JSON.stringify(result.permissions || []));
       await onLogin();
     } catch (err: any) {
-      alert(err?.message || '登录失败');
+      setError(err?.message || '账号或密码错误，请重试');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
-      <div className="sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="flex justify-center">
-            <div className="w-12 h-12 bg-indigo-600 rounded-xl flex items-center justify-center text-white">
-                <Lock />
-            </div>
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
+      <div className="w-full max-w-sm">
+        {/* Logo */}
+        <div className="text-center mb-8">
+          <div className="inline-flex items-center justify-center w-16 h-16 bg-blue-600 rounded-2xl shadow-lg mb-4">
+            <Lock className="w-8 h-8 text-white" />
+          </div>
+          <h1 className="text-2xl font-bold text-gray-900">老张代购管理</h1>
+          <p className="text-sm text-gray-500 mt-1">请登录以继续使用</p>
         </div>
-        <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900">登录您的账户</h2>
-      </div>
 
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="bg-white py-8 px-4 shadow sm:rounded-lg sm:px-10">
-          <form className="space-y-6" onSubmit={handleSubmit}>
-            <div>
-              <label className="block text-sm font-medium text-gray-700">用户名</label>
-              <div className="mt-1">
-                <input
-                  type="text"
-                  required
-                  className="appearance-none block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  placeholder="admin"
-                />
-              </div>
+        {/* Card */}
+        <div className="bg-white rounded-3xl shadow-xl p-8 space-y-5">
+          {error && (
+            <div className="bg-red-50 border border-red-100 text-red-700 text-sm rounded-xl px-4 py-3">
+              {error}
             </div>
-
+          )}
+          <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700">密码</label>
-              <div className="mt-1">
+              <label className="block text-xs font-semibold text-gray-500 uppercase mb-1.5">用户名</label>
+              <input
+                type="text"
+                required
+                autoComplete="username"
+                className="form-input"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="请输入用户名"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-gray-500 uppercase mb-1.5">密码</label>
+              <div className="relative">
                 <input
-                  type={showPassword ? "text" : "password"}
+                  type={showPassword ? 'text' : 'password'}
                   required
-                  className="appearance-none block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                  autoComplete="current-password"
+                  className="form-input pr-11"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="admin"
+                  placeholder="请输入密码"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
+                >
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
               </div>
-               <div className="flex items-center mt-2">
-                 <input 
-                   id="show-pass" 
-                   type="checkbox" 
-                   className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded" 
-                   checked={showPassword} 
-                   onChange={e => setShowPassword(e.target.checked)}
-                 />
-                 <label htmlFor="show-pass" className="ml-2 block text-sm text-gray-900">显示密码</label>
-               </div>
             </div>
-
-            <div>
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
-              >
-                {loading ? '登录中...' : '登录'}
-              </button>
-            </div>
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full py-3.5 rounded-2xl bg-blue-600 text-white font-semibold text-base shadow-sm active:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed mt-2"
+            >
+              {loading ? (
+                <span className="flex items-center justify-center gap-2">
+                  <span className="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  登录中…
+                </span>
+              ) : '登录'}
+            </button>
           </form>
         </div>
+        <p className="text-center text-xs text-gray-400 mt-6">© 2024 老张代购管理系统</p>
       </div>
     </div>
   );
@@ -306,16 +314,19 @@ const App: React.FC = () => {
       .catch(() => {});
   }, []);
 
-  const reloadAll = useCallback(async () => {
+  /** 仅刷新订单列表（操作后调用，避免重复拉用户/权限） */
+  const reloadOrders = useCallback(async () => {
     try {
       await fetchOrdersPage1(orderWechatFilter || undefined, orderBrandFilter || undefined);
     } catch {}
+  }, [fetchOrdersPage1, orderWechatFilter, orderBrandFilter]);
 
+  /** 刷新用户信息+权限+用户列表（仅登录后/Profile 页使用） */
+  const reloadUserInfo = useCallback(async () => {
     try {
       const me = await userApi.getProfile();
       setUser(me);
       localStorage.setItem('user', JSON.stringify(me));
-      // 从接口拉取最新权限，避免后台改权限后必须重新登录才生效
       const perms = await userApi.myPermissions().catch(() => getStoredPermissions());
       const permList = Array.isArray(perms) ? perms : getStoredPermissions();
       localStorage.setItem('permissions', JSON.stringify(permList));
@@ -327,7 +338,12 @@ const App: React.FC = () => {
         setUsers([]);
       }
     } catch {}
-  }, [orderWechatFilter, orderBrandFilter]);
+  }, []);
+
+  /** 全量刷新（登录时用） */
+  const reloadAll = useCallback(async () => {
+    await Promise.allSettled([reloadOrders(), reloadUserInfo()]);
+  }, [reloadOrders, reloadUserInfo]);
 
   const handleOrderDateRangeChange = useCallback((range: DateRangeFilter) => {
     orderDateRangeRef.current = range;
@@ -394,12 +410,12 @@ const App: React.FC = () => {
     [orders]
   );
 
-  // 异步轮询：定时刷新订单，无需手动刷新
+  // 异步轮询：每30s仅刷新订单列表，不重复拉用户/权限（减少冗余请求）
   useEffect(() => {
     if (!user) return;
-    const interval = setInterval(reloadAll, 30000);
+    const interval = setInterval(reloadOrders, 30000);
     return () => clearInterval(interval);
-  }, [user]);
+  }, [user, reloadOrders]);
 
   const handleLogin = async () => {
     // 登录接口已把 user/permissions 写入 localStorage；先同步到 state，避免 reloadAll 里某请求失败被 catch 掉后仍无 user，路由一直停在 /login
@@ -453,7 +469,7 @@ const App: React.FC = () => {
     stockQuantity?: number;
   }) => {
     await orderApi.create(payload);
-    await reloadAll();
+    await reloadOrders(); // 新增订单只刷订单列表
     refreshAlerts();
   };
 
@@ -470,7 +486,7 @@ const App: React.FC = () => {
     }
   ) => {
     await orderApi.update(id, payload, files);
-    await reloadAll();
+    await reloadOrders(); // 更新订单只刷订单列表
     refreshAlerts();
   };
 
@@ -480,20 +496,20 @@ const App: React.FC = () => {
     files?: { trackingImage?: File }
   ) => {
     await orderApi.ship(id, payload, files);
-    await reloadAll();
+    await reloadOrders(); // 发货只刷订单列表
     refreshAlerts();
   };
 
   const deleteOrder = async (id: string) => {
     await orderApi.delete(id);
-    await reloadAll();
+    await reloadOrders(); // 删除只刷订单列表
     refreshAlerts();
   };
 
   /** 管理员清零发货/凭证修改次数，返回更新后的订单 */
   const resetShippingModifyCount = async (id: string) => {
     const order = await orderApi.resetShippingModifyCount(id);
-    await reloadAll();
+    await reloadOrders();
     return order;
   };
 
@@ -516,27 +532,36 @@ const App: React.FC = () => {
 
   const handleAddUser = async (payload: { username: string; password: string; name: string; phone?: string; role?: Role; commissionRate?: number }) => {
     const newUser = await userApi.createUser({ username: payload.username, passwordPlain: payload.password, name: payload.name, phone: payload.phone, role: payload.role, commissionRate: payload.commissionRate });
-    await reloadAll();
+    await reloadUserInfo(); // 用户管理操作只刷用户数据
     return newUser;
   };
 
   const handleUpdateUserList = async (id: string, payload: { name?: string; phone?: string; role?: Role; commissionRate?: number; status?: string; passwordPlain?: string }) => {
     await userApi.updateUser(id, payload);
-    await reloadAll();
+    await reloadUserInfo();
   };
 
   const handleDeleteUser = async (id: string) => {
     await userApi.deleteUser(id);
-    await reloadAll();
+    await reloadUserInfo();
   };
 
   // 初始化中，不进行任何跳转
   if (authInitializing) {
-    return <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh' }}>加载中...</div>;
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+          <p className="text-gray-500 text-sm">正在初始化…</p>
+        </div>
+      </div>
+    );
   }
 
   return (
-    <RefreshAlertsContext.Provider value={{ refreshTrigger: refreshAlertsTrigger, refreshAlerts }}>
+    <CustomDialogProvider>
+      <DialogContextCapture />
+      <RefreshAlertsContext.Provider value={{ refreshTrigger: refreshAlertsTrigger, refreshAlerts }}>
       <HashRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <Routes>
         <Route path="/login" element={!user ? <Login onLogin={handleLogin} /> : <Navigate to={permissions.includes('dashboard:view') ? '/' : getDefaultTab(permissions)} replace />} />
@@ -630,7 +655,8 @@ const App: React.FC = () => {
         } />
         </Routes>
       </HashRouter>
-    </RefreshAlertsContext.Provider>
+      </RefreshAlertsContext.Provider>
+    </CustomDialogProvider>
   );
 };
 

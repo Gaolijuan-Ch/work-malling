@@ -6,7 +6,7 @@ import { Order, OrderStatus, Role, WeChatAccount, StockType, ShippingModifyLogIt
 import { Search, Filter, FileText, CheckCircle, Truck, X, Camera, Edit, Trash2, RefreshCcw, ChevronRight, AlertCircle, Package, Tag as TagIcon, Download, ChevronDown, ChevronUp, CalendarDays, User, MessageCircle, Check } from 'lucide-react';
 import { getOrderStatusText, getStockTypeText, getProductDisplayName, getExceptionDisplayText, getOrderStatusDisplayText } from '../utils/status';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { Tag, Select, Modal } from 'antd'; // Keep antd Tag just in case, but use TagIcon for lucide
+import { staticDialog } from '../components/CustomDialog';
 import { wechatAccountApi, systemSettingApi, orderApi } from '../api';
 import { PullToRefresh } from '../components/PullToRefresh';
 import { ORDER_LIST_SCROLL_KEY_PREFIX, orderListFilterFingerprint } from '../constants';
@@ -169,17 +169,18 @@ export const OrderUpload: React.FC<OrderUploadProps> = ({ onUpload, userRole = R
   };
 
   return (
-    <div className="max-w-2xl mx-auto bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden mb-20 md:mb-0">
-      <div className="p-6 border-b border-gray-100">
-        <h2 className="text-xl font-bold text-gray-800">上传新订单</h2>
-        <p className="text-sm text-gray-500 mt-1">请上传微信截图并填写详细信息。</p>
+    <div className="min-h-screen bg-gray-50 -mx-4 -mt-4 w-[calc(100%+2rem)] md:mx-0 md:mt-0 md:w-full pb-24">
+      {/* 顶部 header */}
+      <div className="bg-white sticky top-0 z-10 px-4 py-4 border-b border-gray-100 shadow-sm">
+        <h1 className="text-xl font-bold text-gray-900">添加订单</h1>
+        <p className="text-xs text-gray-400 mt-0.5">请上传微信截图并填写信息</p>
       </div>
 
-      <form onSubmit={handleSubmit} className="p-6 space-y-6">
-        {/* 截图上传区域：缩略图仅点击预览、仅叉删除；添加更多单独触发文件选择 */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">截图（可多选）</label>
-          <div className="mt-1 space-y-3 w-full overflow-hidden">
+      <form onSubmit={handleSubmit} className="p-4 space-y-3">
+        {/* 截图上传 */}
+        <div className="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm">
+          <label className="block text-sm font-semibold text-gray-700 mb-3">📷 截图（可多选）</label>
+          <div className="space-y-3 w-full overflow-hidden">
             {previewUrls.length > 0 ? (
               <>
                 <div className="flex gap-4 overflow-x-auto p-2 no-scrollbar snap-x">
@@ -255,96 +256,78 @@ export const OrderUpload: React.FC<OrderUploadProps> = ({ onUpload, userRole = R
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="md:col-span-2">
-            <label className="block text-sm font-medium text-gray-700">顾客信息 (姓名/电话/地址)</label>
+        {/* 顾客信息 + 商品规格 */}
+        <div className="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm space-y-3">
+          <div>
+            <label className="block text-xs font-semibold text-gray-500 uppercase mb-1.5">顾客信息（姓名/电话/地址）</label>
             <textarea
               required
               rows={3}
-              className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2 border resize-none"
+              className="form-input resize-none"
               placeholder="请粘贴完整的顾客信息"
               value={formData.customerName}
               onChange={e => setFormData({ ...formData, customerName: e.target.value })}
             />
           </div>
-          <div className="md:col-span-2">
-            <label className="block text-sm font-medium text-gray-700">商品规格</label>
-            <input type="text" className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2 border"
+          <div>
+            <label className="block text-xs font-semibold text-gray-500 uppercase mb-1.5">商品规格</label>
+            <input type="text" className="form-input"
               placeholder="请输入规格（如尺码、颜色等）"
               value={formData.productName} onChange={e => setFormData({ ...formData, productName: e.target.value })} />
           </div>
-          {/* 货源类型：现货 / 调货 / 库存 */}
-          <div className="md:col-span-2">
-            <div className="flex gap-3">
-              <div className="flex-1">
-                <label className="block text-sm font-bold text-gray-700 mb-1">今日品牌</label>
-                <div className="relative">
-                  <select
-                    className="w-full appearance-none px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm font-medium pr-10"
-                    value={formData.brand}
-                    onChange={(e) => setFormData({ ...formData, brand: e.target.value })}
-                  >
-                    <option value="">选择品牌</option>
-                    {(brands || []).map(b => (
-                      <option key={b} value={b}>{b}</option>
-                    ))}
-                  </select>
-                  <TagIcon className="absolute right-3 top-2.5 pointer-events-none text-gray-400" size={16} />
-                </div>
-              </div>
-              <div className="flex-1">
-                <label className="block text-sm font-bold text-gray-700 mb-1">货源类型</label>
-                <div className="relative">
-                  <select
-                    className="w-full appearance-none px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm font-medium pr-10"
-                    value={formData.stockType}
-                    onChange={(e) => setFormData({ ...formData, stockType: e.target.value as StockType })}
-                  >
-                    <option value="">选择类型</option>
-                    <option value={StockType.IN_STOCK}>现货</option>
-                    <option value={StockType.TO_ORDER}>调货</option>
-                    <option value={StockType.STOCK}>库存</option>
-                  </select>
-                  <Package className="absolute right-3 top-2.5 pointer-events-none text-gray-400" size={16} />
-                </div>
-              </div>
+          {/* 品牌 + 货源 */}
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-gray-500 uppercase mb-1.5">今日品牌</label>
+              <select className="form-select" value={formData.brand} onChange={(e) => setFormData({ ...formData, brand: e.target.value })}>
+                <option value="">选择品牌</option>
+                {(brands || []).map(b => <option key={b} value={b}>{b}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-gray-500 uppercase mb-1.5">货源类型</label>
+              <select className="form-select" value={formData.stockType} onChange={(e) => setFormData({ ...formData, stockType: e.target.value as StockType })}>
+                <option value="">选择类型</option>
+                <option value={StockType.IN_STOCK}>现货</option>
+                <option value={StockType.TO_ORDER}>调货</option>
+                <option value={StockType.STOCK}>库存</option>
+              </select>
             </div>
           </div>
+        </div>
 
-          <div className="grid grid-cols-2 gap-4">
+        {/* 价格 + 数量 */}
+        <div className="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm">
+          <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-sm font-medium text-gray-700">价格</label>
-              <input required type="number" className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2 border"
+              <label className="block text-xs font-semibold text-gray-500 uppercase mb-1.5">价格 (¥)</label>
+              <input required type="number" className="form-input" placeholder="0.00"
                 value={formData.price} onChange={e => setFormData({ ...formData, price: e.target.value })} />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700">数量</label>
-              <input required type="number" min="1" className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2 border"
+              <label className="block text-xs font-semibold text-gray-500 uppercase mb-1.5">数量</label>
+              <input required type="number" min="1" className="form-input" placeholder="1"
                 value={formData.quantity} onChange={e => setFormData({ ...formData, quantity: e.target.value })} />
             </div>
           </div>
+        </div>
+
+        {/* 微信 + 备注 */}
+        <div className="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm space-y-3">
           {wechatAccounts.length > 0 && (
-            <div className="md:col-span-2">
-              <label className="block text-sm font-medium text-gray-700 mb-2">选择微信账号</label>
-              <select
-                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2 border"
-                value={formData.wechatAccountId}
-                onChange={e => setFormData({ ...formData, wechatAccountId: e.target.value })}
-              >
+            <div>
+              <label className="block text-xs font-semibold text-gray-500 uppercase mb-1.5">选择微信账号</label>
+              <select className="form-select" value={formData.wechatAccountId} onChange={e => setFormData({ ...formData, wechatAccountId: e.target.value })}>
                 <option value="">请选择微信账号（必选）</option>
                 {wechatAccounts.map(account => (
-                  <option key={account.id} value={account.id}>
-                    {account.accountName} ({account.wechatId})
-                  </option>
+                  <option key={account.id} value={account.id}>{account.accountName} ({account.wechatId})</option>
                 ))}
               </select>
             </div>
           )}
-          <div className="md:col-span-2">
-            <label className="block text-sm font-medium text-gray-700 mb-1">订单备注（选填）</label>
-            <textarea
-              rows={3}
-              className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2 border resize-none"
+          <div>
+            <label className="block text-xs font-semibold text-gray-500 uppercase mb-1.5">订单备注（选填）</label>
+            <textarea rows={3} className="form-input resize-none"
               placeholder="填写订单备注，将在订单详情页展示"
               value={formData.notes}
               onChange={e => setFormData({ ...formData, notes: e.target.value })}
@@ -352,11 +335,11 @@ export const OrderUpload: React.FC<OrderUploadProps> = ({ onUpload, userRole = R
           </div>
         </div>
 
-        <div className="flex justify-end pt-4">
+        <div className="pt-2">
           <button
             type="submit"
             disabled={submitting}
-            className="w-full md:w-auto inline-flex justify-center items-center gap-2 rounded-md border border-transparent py-2 px-6 text-sm font-medium text-white shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:bg-indigo-600">
+            className="w-full py-4 rounded-2xl bg-blue-600 text-white font-semibold text-base shadow-sm active:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed inline-flex justify-center items-center gap-2">
             {submitting ? (
               <>
                 <span className="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
@@ -1096,18 +1079,11 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
 
     /** 二次确认弹窗：发货/完成/异常/退换货/调货时需用户再次确认，zIndex 高于订单详情弹层 */
     const confirmAndRun = (actionLabel: string, doRun: () => void) => {
-      Modal.confirm({
-        title: '确认操作',
-        content: `确定要将此订单${actionLabel}吗？请核对信息无误后再提交。`,
-        okText: '确定提交',
-        cancelText: '取消',
-        zIndex: 10001,
-        onOk: () => doRun(),
-      });
+      staticDialog.confirm('确认操作', `确定要将此订单${actionLabel}吗？请核对信息无误后再提交。`, { okText: '确定提交', cancelText: '取消', variant: 'default' }).then((ok) => { if (ok) doRun(); });
     };
 
     if (actionMode === 'ship') {
-      if (!actionData.trackingNumber?.trim()) { alert('请填写物流单号'); return; }
+      if (!actionData.trackingNumber?.trim()) { staticDialog.alert('请填写物流单号'); return; }
       const isReship = selectedOrder.status === OrderStatus.SHIPPED;
       const doShip = () => {
         if (onShipOrder) {
@@ -1130,7 +1106,7 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
       return;
     }
     if (actionMode === 'complete') {
-      if (!actionData.trackingNumber?.trim()) { alert('请填写物流单号'); return; }
+      if (!actionData.trackingNumber?.trim()) { staticDialog.alert('请填写物流单号'); return; }
       confirmAndRun('标记为【已完成】', () => {
         run(onUpdateOrder(selectedOrder.id, getPayload({ status: OrderStatus.COMPLETED, trackingNumber: actionData.trackingNumber?.trim() }), files));
       });
@@ -1260,55 +1236,43 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
             <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pr-2 pb-1 -mx-3 px-3">
               {/* Status Filter */}
               <div className="relative flex-shrink-0">
-                <Select
-                  popupMatchSelectWidth={false}
+                <select
                   value={statusFilter}
-                  onChange={handleStatusFilterChange}
-                  options={[
-                    { label: '全部状态', value: 'ALL' },
-                    ...Object.values(OrderStatus).map(s => ({
-                      label: getOrderStatusText(s),
-                      value: s,
-                    })),
-                  ]}
-                  variant="borderless"
-                  className="!bg-gray-100 !rounded-full !h-7 [&>.ant-select-selector]:!px-3 [&>.ant-select-selector]:!h-7 [&_.ant-select-selection-item]:!text-xs [&_.ant-select-selection-item]:!leading-7"
-                  dropdownStyle={{ padding: 4, borderRadius: 12 }}
-                />
+                  onChange={(e) => handleStatusFilterChange(e.target.value)}
+                  className="appearance-none bg-gray-100 text-gray-700 rounded-full h-7 pl-3 pr-7 text-xs font-medium border-0 outline-none"
+                  style={{ backgroundImage: 'none' }}
+                >
+                  <option value="ALL">全部状态</option>
+                  {Object.values(OrderStatus).map(s => (
+                    <option key={s} value={s}>{getOrderStatusText(s)}</option>
+                  ))}
+                </select>
               </div>
 
               {/* Wechat Filter */}
               <div className="relative flex-shrink-0">
-                <Select
-                  popupMatchSelectWidth={false}
+                <select
                   value={wechatAccountFilter}
-                  onChange={setWechatAccountFilter}
-                  placeholder="微信"
-                  allowClear
-                  options={[
-                    { label: '全部微信', value: '' },
-                    ...wechatAccounts.map((a) => ({ label: a.accountName, value: a.id })),
-                  ]}
-                  variant="borderless"
-                  className="!bg-gray-100 !rounded-full !h-7 [&>.ant-select-selector]:!px-3 [&>.ant-select-selector]:!h-7 [&_.ant-select-selection-item]:!text-xs [&_.ant-select-selection-item]:!leading-7 !min-w-[70px]"
-                />
+                  onChange={(e) => setWechatAccountFilter(e.target.value)}
+                  className="appearance-none bg-gray-100 text-gray-700 rounded-full h-7 pl-3 pr-7 text-xs font-medium border-0 outline-none"
+                  style={{ backgroundImage: 'none' }}
+                >
+                  <option value="">全部微信</option>
+                  {wechatAccounts.map((a) => <option key={a.id} value={a.id}>{a.accountName}</option>)}
+                </select>
               </div>
 
               {/* Brand Filter */}
               <div className="relative flex-shrink-0">
-                <Select
-                  popupMatchSelectWidth={false}
+                <select
                   value={brandFilter}
-                  onChange={setBrandFilter}
-                  placeholder="品牌"
-                  allowClear
-                  options={[
-                    { label: '全部品牌', value: '' },
-                    ...(todayBrands || []).map((b) => ({ label: b, value: b })),
-                  ]}
-                  variant="borderless"
-                  className="!bg-gray-100 !rounded-full !h-7 [&>.ant-select-selector]:!px-3 [&>.ant-select-selector]:!h-7 [&_.ant-select-selection-item]:!text-xs [&_.ant-select-selection-item]:!leading-7 !min-w-[70px]"
-                />
+                  onChange={(e) => setBrandFilter(e.target.value)}
+                  className="appearance-none bg-gray-100 text-gray-700 rounded-full h-7 pl-3 pr-7 text-xs font-medium border-0 outline-none"
+                  style={{ backgroundImage: 'none' }}
+                >
+                  <option value="">全部品牌</option>
+                  {(todayBrands || []).map((b) => <option key={b} value={b}>{b}</option>)}
+                </select>
               </div>
 
               {/* Date Filter（移动端：弹层用 Portal 挂到 body，避免被 overflow 裁剪） */}
@@ -1428,60 +1392,30 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
                 <h3 className="font-bold text-gray-800 text-base">更多筛选</h3>
                 <button type="button" onClick={() => setMoreFilterOpen(false)} className="p-1.5 rounded-full hover:bg-gray-100" aria-label="关闭"><X size={20} /></button>
               </div>
-              <div className="space-y-4">
+            <div className="space-y-4">
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-sm text-gray-600 flex-shrink-0">已读/未读</span>
-                  <Select
-                    size="small"
-                    value={readFilter}
-                    onChange={(v) => setReadFilter(v ?? '')}
-                    placeholder="全部"
-                    getPopupContainer={() => moreFilterPopupRef.current || document.body}
-                    options={[
-                      { label: '全部', value: '' },
-                      { label: '已读', value: 'read' },
-                      { label: '未读', value: 'unread' },
-                    ]}
-                    className="text-sm flex-1 max-w-[120px]"
-                    variant="borderless"
-                    suffixIcon={<ChevronRight size={14} className="rotate-90 text-gray-400" />}
-                  />
+                  <select value={readFilter} onChange={(e) => setReadFilter(e.target.value)} className="form-select text-sm flex-1 max-w-[120px]">
+                    <option value="">全部</option>
+                    <option value="read">已读</option>
+                    <option value="unread">未读</option>
+                  </select>
                 </div>
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-sm text-gray-600 flex-shrink-0">结账</span>
-                  <Select
-                    size="small"
-                    value={settledFilter}
-                    onChange={(v) => setSettledFilter(v ?? '')}
-                    placeholder="全部"
-                    getPopupContainer={() => moreFilterPopupRef.current || document.body}
-                    options={[
-                      { label: '全部', value: '' },
-                      { label: '未结账', value: 'unsettled' },
-                      { label: '已结账', value: 'settled' },
-                    ]}
-                    className="text-sm flex-1 max-w-[120px]"
-                    variant="borderless"
-                    suffixIcon={<ChevronRight size={14} className="rotate-90 text-gray-400" />}
-                  />
+                  <select value={settledFilter} onChange={(e) => setSettledFilter(e.target.value)} className="form-select text-sm flex-1 max-w-[120px]">
+                    <option value="">全部</option>
+                    <option value="unsettled">未结账</option>
+                    <option value="settled">已结账</option>
+                  </select>
                 </div>
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-sm text-gray-600 flex-shrink-0">拿货结账</span>
-                  <Select
-                    size="small"
-                    value={pickupSettledFilter}
-                    onChange={(v) => setPickupSettledFilter(v ?? '')}
-                    placeholder="全部"
-                    getPopupContainer={() => moreFilterPopupRef.current || document.body}
-                    options={[
-                      { label: '全部', value: '' },
-                      { label: '拿货未结', value: 'pickup_unsettled' },
-                      { label: '拿货已结', value: 'pickup_settled' },
-                    ]}
-                    className="text-sm flex-1 max-w-[120px]"
-                    variant="borderless"
-                    suffixIcon={<ChevronRight size={14} className="rotate-90 text-gray-400" />}
-                  />
+                  <select value={pickupSettledFilter} onChange={(e) => setPickupSettledFilter(e.target.value)} className="form-select text-sm flex-1 max-w-[120px]">
+                    <option value="">全部</option>
+                    <option value="pickup_unsettled">拿货未结</option>
+                    <option value="pickup_settled">拿货已结</option>
+                  </select>
                 </div>
               </div>
               <button
@@ -1541,40 +1475,19 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
           <div className="flex flex-wrap items-center gap-1.5 md:gap-2">
             <div className="inline-flex items-center gap-1 md:gap-2 bg-white/90 rounded-lg md:rounded-xl px-2 py-1.5 md:px-3 md:py-2 border border-[#e5e5ea] min-w-0">
               <Filter className="h-3.5 w-3.5 md:h-4 md:w-4 text-[#8e8e93] flex-shrink-0" />
-              <Select
-                popupMatchSelectWidth={false}
-                value={statusFilter}
-                onChange={handleStatusFilterChange}
-                options={[
-                  { label: '全部状态', value: 'ALL' },
-                  ...Object.values(OrderStatus).map(s => ({
-                    label: getOrderStatusText(s),
-                    value: s,
-                  })),
-                ]}
-                variant="borderless"
-                size="small"
-                className="text-[12px] md:text-[13px] !bg-transparent min-w-0 w-full max-w-[72px] md:max-w-[100px]"
-                suffixIcon={<ChevronRight size={12} className="rotate-90 text-[#8e8e93] flex-shrink-0" />}
-              />
+              <select value={statusFilter} onChange={(e) => handleStatusFilterChange(e.target.value)}
+                className="appearance-none text-[12px] md:text-[13px] bg-transparent border-0 outline-none max-w-[80px] md:max-w-[100px] text-[#1c1c1e]">
+                <option value="ALL">全部状态</option>
+                {Object.values(OrderStatus).map(s => <option key={s} value={s}>{getOrderStatusText(s)}</option>)}
+              </select>
             </div>
             <div className="inline-flex items-center gap-1 md:gap-2 bg-white/90 rounded-lg md:rounded-xl px-2 py-1.5 md:px-3 md:py-2 border border-[#e5e5ea] min-w-0">
               <span className="text-[12px] md:text-[13px] text-[#8e8e93] flex-shrink-0">微信</span>
-              <Select
-                popupMatchSelectWidth={false}
-                value={wechatAccountFilter}
-                onChange={setWechatAccountFilter}
-                allowClear
-                placeholder="全部"
-                options={[
-                  { label: '全部', value: '' },
-                  ...wechatAccounts.map((a) => ({ label: a.accountName, value: a.id })),
-                ]}
-                variant="borderless"
-                size="small"
-                className="text-[12px] md:text-[13px] !bg-transparent min-w-0 w-full max-w-[72px] md:max-w-[100px]"
-                suffixIcon={<ChevronRight size={12} className="rotate-90 text-[#8e8e93] flex-shrink-0" />}
-              />
+              <select value={wechatAccountFilter} onChange={(e) => setWechatAccountFilter(e.target.value)}
+                className="appearance-none text-[12px] md:text-[13px] bg-transparent border-0 outline-none max-w-[80px] md:max-w-[100px] text-[#1c1c1e]">
+                <option value="">全部</option>
+                {wechatAccounts.map((a) => <option key={a.id} value={a.id}>{a.accountName}</option>)}
+              </select>
             </div>
             <div className="md:hidden inline-flex items-center gap-1 bg-white/90 rounded-lg px-2 py-1.5 border border-[#e5e5ea] min-w-0">
               <span className="text-[12px] text-[#8e8e93] flex-shrink-0">品牌</span>
@@ -2425,7 +2338,7 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
               {actionMode === 'menu' && (
                 <div className="space-y-6">
                   {/* 顶部状态栏（顾客信息） */}
-                  <div className={`p-3 rounded-lg flex justify-between items-center ${selectedOrder.status === OrderStatus.PENDING_EXCEPTION ? 'bg-red-50 border border-red-200' : 'bg-indigo-50'}`}>
+                  <div className={`p-3 rounded-lg flex justify-between items-center ${selectedOrder.status === OrderStatus.PENDING_EXCEPTION ? 'bg-red-50 border border-red-200' : 'bg-blue-50'}`}>
                     <div className="min-w-0 overflow-hidden flex-1">
                       <div className={`text-xs ${selectedOrder.status === OrderStatus.PENDING_EXCEPTION ? 'text-red-700' : 'text-gray-500'}`}>当前状态</div>
                       <div className="text-sm font-medium text-gray-800 mt-0.5 overflow-hidden flex items-center">
@@ -2436,9 +2349,16 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
                         <span className="font-bold flex-shrink-0"> 的订单</span>
                       </div>
                     </div>
-                    <Tag color={getAntdStatusColor(selectedOrder.status)}>
+                    <span className={`text-xs font-medium px-2 py-1 rounded-full ${
+                      selectedOrder.status === OrderStatus.PENDING_EXCEPTION ? 'bg-red-100 text-red-700' :
+                      selectedOrder.status === OrderStatus.PENDING_SHIP ? 'bg-blue-100 text-blue-700' :
+                      selectedOrder.status === OrderStatus.SHIPPED ? 'bg-purple-100 text-purple-700' :
+                      selectedOrder.status === OrderStatus.COMPLETED ? 'bg-green-100 text-green-700' :
+                      selectedOrder.status === OrderStatus.RETURN_EXCHANGE ? 'bg-orange-100 text-orange-700' :
+                      'bg-gray-100 text-gray-700'
+                    }`}>
                       {getOrderStatusDisplayText(selectedOrder)}
-                    </Tag>
+                    </span>
                   </div>
 
                   {/* 复制功能区：放在顾客信息下面；发货页显示复制物流单号，订单页不显示 */}
@@ -2447,7 +2367,7 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
                       <button
                         onClick={() => {
                           if (navigator.clipboard) {
-                            navigator.clipboard.writeText(selectedOrder.trackingNumber!).then(() => alert('物流单号已复制'));
+                          navigator.clipboard.writeText(selectedOrder.trackingNumber!).then(() => staticDialog.alert('已复制', '物流单号已复制'));
                           }
                         }}
                         className="py-2 px-3 bg-indigo-50 text-indigo-700 rounded-lg text-xs font-medium hover:bg-indigo-100 border border-indigo-100"
@@ -2459,7 +2379,7 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
                       onClick={() => {
                         if (navigator.clipboard) {
                           const text = `单号: ${selectedOrder.orderNo || selectedOrder.id}\n顾客: ${selectedOrder.customerName}\n名称: ${selectedOrder.brand || '—'}\n规格: ${selectedOrder.productName || '—'}\n数量: ${selectedOrder.quantity}\n价格: ${selectedOrder.price}\n备注: ${selectedOrder.notes || '无'}`;
-                          navigator.clipboard.writeText(text).then(() => alert('订单信息已复制'));
+                          navigator.clipboard.writeText(text).then(() => staticDialog.alert('已复制', '订单信息已复制'));
                         }
                       }}
                       className="flex-1 py-3 px-4 bg-gray-100 text-gray-800 rounded-xl text-sm font-semibold hover:bg-gray-200 active:bg-gray-300 transition-colors border border-gray-200"
@@ -2469,7 +2389,7 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
                     <button
                       onClick={() => {
                         if (navigator.clipboard) {
-                          navigator.clipboard.writeText(selectedOrder.customerName).then(() => alert('顾客信息已复制'));
+                          navigator.clipboard.writeText(selectedOrder.customerName).then(() => staticDialog.alert('已复制', '顾客信息已复制'));
                         }
                       }}
                       className="flex-1 py-3 px-4 bg-gray-100 text-gray-800 rounded-xl text-sm font-semibold hover:bg-gray-200 active:bg-gray-300 transition-colors border border-gray-200"
@@ -2554,7 +2474,7 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
                                 setSelectedOrder(updated);
                                 onRefresh?.();
                               } catch (e: any) {
-                                alert(e?.message || '操作失败');
+                                staticDialog.alert('操作失败', e?.message || '操作失败');
                               } finally {
                                 setActionSubmitting(false);
                               }
