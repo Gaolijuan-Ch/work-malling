@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Select } from 'antd';
 import { User, WeChatAccount, Role } from '../types';
 import { wechatAccountApi, userApi } from '../api';
 import { MessageCircle, Filter, UserCircle, RefreshCw, X } from 'lucide-react';
@@ -163,24 +164,23 @@ export const WeChatAdmin: React.FC<WeChatAdminProps> = ({ currentUser, permissio
               <label className="block text-xs font-medium text-gray-700 mb-1">
                 按客服筛选
               </label>
-              <select
+              <Select
                 value={selectedUserId}
-                onChange={async (e) => {
-                  const id = e.target.value;
-                  setSelectedUserId(id);
-                  await loadAccounts(id || undefined, keyword);
+                onChange={async (value) => {
+                  setSelectedUserId(value);
+                  await loadAccounts(value || undefined, keyword);
                 }}
-                className="form-select"
-              >
-                <option value="">全部客服</option>
-                {users
-                  .filter((u) => u.role === Role.CS)
-                  .map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {u.name}（{u.username}）
-                    </option>
-                  ))}
-              </select>
+                className="w-full"
+                options={[
+                  { value: '', label: '全部客服' },
+                  ...users
+                    .filter((u) => u.role === Role.CS)
+                    .map((u) => ({
+                      value: u.id,
+                      label: `${u.name}（${u.username}）`
+                    }))
+                ]}
+              />
             </div>
           )}
           <div>
@@ -195,7 +195,7 @@ export const WeChatAdmin: React.FC<WeChatAdminProps> = ({ currentUser, permissio
                 setKeyword(k);
                 await loadAccounts(viewAll ? selectedUserId || undefined : undefined, k);
               }}
-              className="form-select"
+              className="w-full px-3 py-1.5  border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
               placeholder="支持模糊搜索"
             />
           </div>
@@ -210,16 +210,20 @@ export const WeChatAdmin: React.FC<WeChatAdminProps> = ({ currentUser, permissio
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           {viewAll && (
-            <select
+            <Select
               value={selectedUserId}
-              onChange={(e) => setSelectedUserId(e.target.value)}
-              className="form-select"
-            >
-              <option value="">请选择客服</option>
-              {users.filter((u) => u.role === Role.CS).map((u) => (
-                <option key={u.id} value={u.id}>{u.name}（{u.username}）</option>
-              ))}
-            </select>
+              onChange={(value) => setSelectedUserId(value)}
+              className="w-full"
+              options={[
+                { value: '', label: '请选择客服' },
+                ...users
+                  .filter((u) => u.role === Role.CS)
+                  .map((u) => ({
+                    value: u.id,
+                    label: `${u.name}（${u.username}）`
+                  }))
+              ]}
+            />
           )}
           <input
             type="text"
@@ -228,7 +232,7 @@ export const WeChatAdmin: React.FC<WeChatAdminProps> = ({ currentUser, permissio
             onChange={(e) =>
               setNewWeChat((prev) => ({ ...prev, wechatId: e.target.value }))
             }
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="w-full px-3 py-1.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
           <input
             type="text"
@@ -237,11 +241,11 @@ export const WeChatAdmin: React.FC<WeChatAdminProps> = ({ currentUser, permissio
             onChange={(e) =>
               setNewWeChat((prev) => ({ ...prev, accountName: e.target.value }))
             }
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="w-full px-3 py-1.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
           <button
             onClick={handleAdd}
-            className="w-full bg-indigo-600 text-white py-2 rounded-lg text-sm font-medium hover:bg-indigo-700"
+            className="w-full bg-indigo-600 text-white py-1.5 rounded-lg text-sm font-medium hover:bg-indigo-700 md:col-span-3"
           >
             添加并绑定
           </button>
@@ -338,21 +342,20 @@ export const WeChatAdmin: React.FC<WeChatAdminProps> = ({ currentUser, permissio
                 <label className="block text-sm font-medium text-gray-700 mb-2">
                   选择新的客服
                 </label>
-                <select
+                <Select
                   value={rebindModal.targetUserId}
-                  onChange={(e) => setRebindModal(prev => ({ ...prev, targetUserId: e.target.value }))}
-                  className="form-select"
-                >
-                  <option value="">请选择客服</option>
-                  {users
-                    .filter((u) => u.role === Role.CS)
-                    .map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {u.name}（{u.username}）
-                        {u.id === rebindModal.account?.userId ? ' - 当前' : ''}
-                      </option>
-                    ))}
-                </select>
+                  onChange={(value) => setRebindModal(prev => ({ ...prev, targetUserId: value }))}
+                  className="w-full"
+                  options={[
+                    { value: '', label: '请选择客服' },
+                    ...users
+                      .filter((u) => u.role === Role.CS)
+                      .map((u) => ({
+                        value: u.id,
+                        label: `${u.name}（${u.username}）${u.id === rebindModal.account?.userId ? ' - 当前' : ''}`
+                      }))
+                  ]}
+                />
               </div>
 
               <div className="flex gap-3 pt-2">
@@ -376,4 +379,3 @@ export const WeChatAdmin: React.FC<WeChatAdminProps> = ({ currentUser, permissio
     </div>
   );
 }
-

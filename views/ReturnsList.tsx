@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Search, ChevronDown, RefreshCcw, Copy, FileText } from 'lucide-react';
+import { Select } from 'antd';
 import { Order, OrderStatus, Role, WeChatAccount } from '../types';
 import { orderApi, wechatAccountApi } from '../api';
 import { getProductDisplayName } from '../utils/status';
@@ -37,7 +38,7 @@ function dateRangeForPreset(preset: 'all' | 'yesterday' | '7d' | '30d'): { start
 function toImageSrc(url: string | null | undefined): string {
   if (!url) return '';
   const fixed = url
-.replace(/(\.aliyuncs\.com)cd(\/)/gi, '$1$2')
+    .replace(/(\.aliyuncs\.com)cd(\/)/gi, '$1$2')
     .replace(/(\.aliyuncs\.com)\/cd(\/)/gi, '$1$2');
   return fixed.startsWith('http') ? fixed : `/api/v1${fixed}`;
 }
@@ -146,7 +147,7 @@ export const ReturnsList: React.FC<ReturnsListProps> = ({ role }) => {
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col -mx-4 -mt-4 md:mx-0 md:mt-0 w-[calc(100%+2rem)] md:w-full">
       {/* ── 顶部 sticky header ── */}
-      <div className="bg-white sticky top-0 z-20 shadow-sm border-b border-gray-100">
+      <div className="fixed top-0 left-0 right-0 z-50 bg-white shadow-sm border-b border-gray-100">
         <div className="flex items-center justify-between p-4">
           <h1 className="text-xl font-bold text-gray-900">退换与售后</h1>
           <button
@@ -164,9 +165,9 @@ export const ReturnsList: React.FC<ReturnsListProps> = ({ role }) => {
 
         {/* 筛选展开区 */}
         {isFilterExpanded && (
-          <div className="px-4 pb-4 space-y-2 border-t border-gray-100 pt-3">
+          <div className="px-4 pb-4 space-y-3 border-t border-gray-100 pt-3">
             {/* 时间 Tabs */}
-            <div className="flex gap-2 overflow-x-auto no-scrollbar">
+            <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
               {([
                 { k: 'all' as const, l: '全部时间' },
                 { k: 'yesterday' as const, l: '昨天' },
@@ -186,27 +187,28 @@ export const ReturnsList: React.FC<ReturnsListProps> = ({ role }) => {
               ))}
             </div>
 
-            {/* 微信号 */}
-            <select
-              className="form-select"
+            {/* 微信号 (Ant Design Select) */}
+            <Select
+              className="w-full"
+              size="large"
               value={wechatAccountId}
-              onChange={(e) => setWechatAccountId(e.target.value)}
-            >
-              <option value="">全部微信号</option>
-              {accounts.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.accountName} ({a.wechatId})
-                </option>
-              ))}
-            </select>
+              onChange={(value) => setWechatAccountId(value)}
+              options={[
+                { value: '', label: '全部微信号' },
+                ...accounts.map((a) => ({
+                  value: a.id,
+                  label: `${a.accountName} (${a.wechatId})`
+                }))
+              ]}
+            />
 
             {/* 关键词搜索 */}
-            <div className="relative">
+            <div className="relative mt-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
               <input
                 type="search"
                 placeholder="搜索顾客、单号、品牌、规格、退货说明…"
-                className="form-input pl-9"
+                className="form-input pl-9 w-full rounded-lg border-gray-200 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 py-2.5 text-sm"
                 value={keywordInput}
                 onChange={(e) => setKeywordInput(e.target.value)}
               />

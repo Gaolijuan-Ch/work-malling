@@ -114,7 +114,27 @@
   color: #1d4ed8 !important;
   font-weight: 600 !important;
 }
+.custom-select .ant-select-selector,
+.custom-date.ant-picker {
+  height: 44px !important;
+  border-radius: 16px !important;
+  border: 1px solid #e5e7eb !important;
+  background: #fafafa !important;
+  box-shadow: none !important;
+  display: flex;
+  align-items: center;
+  padding: 0 14px !important;
+}
 
+.custom-select .ant-select-selection-placeholder,
+.custom-date input::placeholder {
+  color: #9ca3af !important;
+  font-size: 14px;
+}
+
+.custom-date .ant-picker-input > input {
+  font-size: 14px;
+}
 /* ─────────────────────────────────────────────
    弹层动画
 ───────────────────────────────────────────── */

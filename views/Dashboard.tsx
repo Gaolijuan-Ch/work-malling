@@ -3,7 +3,7 @@ import { DollarSign, Package, PackageOpen, Undo2, Ban, RefreshCcw, Filter, Chevr
 import { Order, OrderStatus, Role, User, WeChatAccount } from '../types';
 import { financeApi, orderApi, wechatAccountApi } from '../api';
 import { useNavigate } from 'react-router-dom';
-
+import { Select } from 'antd';
 interface DashboardProps {
   orders: Order[];
   user: User;
@@ -111,7 +111,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ orders, user }) => {
   return (
     <div className="min-h-screen bg-gray-50 pb-6 -mx-4 -mt-4 md:mx-0 md:mt-0 w-[calc(100%+2rem)] md:w-full">
       {/* ── 顶部 sticky header ── */}
-      <div className="bg-white px-4 pt-5 pb-4 sticky top-0 z-10 border-b border-gray-100 shadow-sm">
+      <div className="bg-white  top-[-3px] px-4 pt-5 pb-4 sticky  z-10 border-b border-gray-100 shadow-sm">
         <div className="flex justify-between items-center mb-3">
           <h1 className="text-xl font-bold text-gray-900">数据看板</h1>
           <button
@@ -150,18 +150,31 @@ export const Dashboard: React.FC<DashboardProps> = ({ orders, user }) => {
             {/* 微信账号 */}
             <div>
               <label className="block text-xs font-medium text-gray-500 mb-2">微信账号</label>
-              <select
-                value={homeWechatId}
-                onChange={(e) => setHomeWechatId(e.target.value)}
-                className="form-select text-xs"
-              >
-                <option value="">{user.role === Role.ADMIN ? '全部微信' : '全部（本人）'}</option>
-                {wechatAccounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.accountName}
-                  </option>
-                ))}
-              </select>
+             <Select
+  value={homeWechatId || undefined}
+  onChange={(value) => setHomeWechatId(value || '')}
+  placeholder={
+    user.role === Role.ADMIN
+      ? '全部微信'
+      : '全部（本人）'
+  }
+  allowClear
+  className="w-full"
+  size="middle"
+  options={[
+    {
+      label:
+        user.role === Role.ADMIN
+          ? '全部微信'
+          : '全部（本人）',
+      value: ''
+    },
+    ...wechatAccounts.map((a) => ({
+      label: a.accountName,
+      value: a.id
+    }))
+  ]}
+/>
             </div>
           </div>
         )}

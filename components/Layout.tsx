@@ -160,7 +160,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, permissions, onL
         </div>
 
         {/* 页面内容 */}
-        <main className="flex-1 overflow-x-hidden md:overflow-y-auto overflow-visible bg-gray-50 p-4 md:p-6 pb-20 md:pb-6">
+       <main className="flex-1 overflow-x-hidden md:overflow-y-auto overflow-visible bg-gray-50 px-4 pb-20 md:px-6 md:pb-6">
           {children}
         </main>
 
