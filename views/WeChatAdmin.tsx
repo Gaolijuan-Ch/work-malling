@@ -170,7 +170,7 @@ export const WeChatAdmin: React.FC<WeChatAdminProps> = ({ currentUser, permissio
                   setSelectedUserId(id);
                   await loadAccounts(id || undefined, keyword);
                 }}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="form-select"
               >
                 <option value="">全部客服</option>
                 {users
@@ -195,7 +195,7 @@ export const WeChatAdmin: React.FC<WeChatAdminProps> = ({ currentUser, permissio
                 setKeyword(k);
                 await loadAccounts(viewAll ? selectedUserId || undefined : undefined, k);
               }}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="form-select"
               placeholder="支持模糊搜索"
             />
           </div>
@@ -213,7 +213,7 @@ export const WeChatAdmin: React.FC<WeChatAdminProps> = ({ currentUser, permissio
             <select
               value={selectedUserId}
               onChange={(e) => setSelectedUserId(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="form-select"
             >
               <option value="">请选择客服</option>
               {users.filter((u) => u.role === Role.CS).map((u) => (
@@ -341,7 +341,7 @@ export const WeChatAdmin: React.FC<WeChatAdminProps> = ({ currentUser, permissio
                 <select
                   value={rebindModal.targetUserId}
                   onChange={(e) => setRebindModal(prev => ({ ...prev, targetUserId: e.target.value }))}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="form-select"
                 >
                   <option value="">请选择客服</option>
                   {users

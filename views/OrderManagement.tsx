@@ -1,9 +1,10 @@
 import React, { useState, useMemo, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import { Tag } from 'antd';
 import Calendar from 'react-calendar';
 import 'react-calendar/dist/Calendar.css';
 import { Order, OrderStatus, Role, WeChatAccount, StockType, ShippingModifyLogItem } from '../types';
-import { Search, Filter, FileText, CheckCircle, Truck, X, Camera, Edit, Trash2, RefreshCcw, ChevronRight, AlertCircle, Package, Tag as TagIcon, Download, ChevronDown, ChevronUp, CalendarDays, User, MessageCircle, Check } from 'lucide-react';
+import { Search, Filter, FileText, CheckCircle, Truck, X, Camera, Edit, Trash2, RefreshCcw, ChevronRight, AlertCircle, Package, Tag as TagIcon, Download, ChevronDown, ChevronUp, CalendarDays, User, MessageCircle, Check, CheckSquare } from 'lucide-react';
 import { getOrderStatusText, getStockTypeText, getProductDisplayName, getExceptionDisplayText, getOrderStatusDisplayText } from '../utils/status';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { staticDialog } from '../components/CustomDialog';
@@ -19,7 +20,7 @@ function formatDateForInput(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
-// --- Order Upload Component (Unchanged mostly) ---
+// --- Order Upload Component ---
 
 interface OrderUploadProps {
   userRole?: Role;
@@ -78,12 +79,6 @@ export const OrderUpload: React.FC<OrderUploadProps> = ({ onUpload, userRole = R
 
   const loadWeChatAccounts = async () => {
     try {
-      // 如果是管理员，获取所有微信账号（需后端支持，或者这里传递特殊参数）
-      // 目前 assuming list() returns own accounts. I need to fix backend to return ALL for admin if requested.
-      // Let's pass a query param or update backend.
-      // For now, let's use list() and I'll update backend controller to return all if admin and no userId specified?
-      // Actually, let's use userApi.listUsers to get all CS and then maybe flat map? No, too slow.
-      // Best: Update backend to return all accounts for admin.
       const accounts = await wechatAccountApi.list(userRole === Role.ADMIN ? 'ALL' : undefined);
       setWechatAccounts(accounts);
     } catch (err: any) {
@@ -94,7 +89,6 @@ export const OrderUpload: React.FC<OrderUploadProps> = ({ onUpload, userRole = R
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
       const list = Array.from(e.target.files);
-      // Append new files to existing ones instead of replacing
       const newFiles = [...files, ...list];
       setFiles(newFiles);
 
@@ -169,7 +163,7 @@ export const OrderUpload: React.FC<OrderUploadProps> = ({ onUpload, userRole = R
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 -mx-4 -mt-4 w-[calc(100%+2rem)] md:mx-0 md:mt-0 md:w-full pb-24">
+    <div className="min-h-screen bg-gray-50 flex flex-col pb-24">
       {/* 顶部 header */}
       <div className="bg-white sticky top-0 z-10 px-4 py-4 border-b border-gray-100 shadow-sm">
         <h1 className="text-xl font-bold text-gray-900">添加订单</h1>
@@ -198,7 +192,6 @@ export const OrderUpload: React.FC<OrderUploadProps> = ({ onUpload, userRole = R
                         alt={`预览${idx + 1}`}
                         className="w-full h-full object-cover pointer-events-none"
                       />
-                      {/* 仅点击叉删除，点击图片不删除 */}
                       <button
                         type="button"
                         onClick={(e) => {
@@ -435,21 +428,20 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
   const canResetShippingCount = role === Role.ADMIN || permissions.includes('order:reset-shipping-count');
   const canSettle = permissions.length === 0 || permissions.includes('order:settle');
   const canCost = permissions.length === 0 || permissions.includes('order:cost');
-  /** 查看成本价：有 order:view-cost 或 order:cost 均可查看；无则列表与详情均不展示成本 */
   const canViewCost = permissions.length === 0 || permissions.includes('order:view-cost') || permissions.includes('order:cost');
-  // 订单统计（已结账/未结账等，有 order:settle 时展示）
+
   const [orderStats, setOrderStats] = useState<{ total: number; pendingShip: number; shipped: number; settled: number; unsettled: number } | null>(null);
   useEffect(() => {
     orderApi.getStats().then(setOrderStats).catch(() => setOrderStats(null));
   }, [orders.length]);
-  // Search & Filter State
-  const [searchText, setSearchText] = useState(''); // Text in input
-  const [activeSearchText, setActiveSearchText] = useState(''); // Text used for filtering
+  
+  const [searchText, setSearchText] = useState(''); 
+  const [activeSearchText, setActiveSearchText] = useState(''); 
   const [searchLoading, setSearchLoading] = useState(false);
+  const [isFilterExpanded, setIsFilterExpanded] = useState(false);
   const [wechatAccounts, setWechatAccounts] = useState<WeChatAccount[]>([]);
 
   useEffect(() => {
-    // 筛选用全量微信号：管理员看全部，其他看自己的
     wechatAccountApi.list(role === Role.ADMIN ? 'ALL' : undefined).then(setWechatAccounts).catch(console.error);
   }, [role]);
 
@@ -469,9 +461,10 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
   const setBrandFilter = onBrandFilterChange
     ? (v: string) => onBrandFilterChange(v)
     : setBrandFilterLocal;
-  const [readFilter, setReadFilter] = useState<string>(''); // '' | 'read' | 'unread'
-  const [settledFilter, setSettledFilter] = useState<string>(''); // '' | 'settled' | 'unsettled'
-  const [pickupSettledFilter, setPickupSettledFilter] = useState<string>(''); // '' | 'pickup_settled' | 'pickup_unsettled'
+  const [readFilter, setReadFilter] = useState<string>(''); 
+  const [settledFilter, setSettledFilter] = useState<string>(''); 
+  const [pickupSettledFilter, setPickupSettledFilter] = useState<string>(''); 
+  
   const [moreFilterOpen, setMoreFilterOpen] = useState(false);
   const moreFilterRef = useRef<HTMLDivElement>(null);
   const moreFilterRefMobile = useRef<HTMLDivElement>(null);
@@ -487,10 +480,12 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
   const calendarRef = useRef<HTMLDivElement>(null);
   const calendarRefMobile = useRef<HTMLDivElement>(null);
   const calendarDropdownRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     setLocalStartDate(dateRange.startDate ?? '');
     setLocalEndDate(dateRange.endDate ?? '');
   }, [dateRange.startDate, dateRange.endDate]);
+  
   useEffect(() => {
     if (!calendarOpen) return;
     const onDocClick = (e: MouseEvent) => {
@@ -507,6 +502,7 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
       document.removeEventListener('click', onDocClick, true);
     };
   }, [calendarOpen]);
+
   useEffect(() => {
     if (!moreFilterOpen) return;
     const onDocClick = (e: MouseEvent) => {
@@ -517,10 +513,9 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
     const t = setTimeout(() => document.addEventListener('click', onDocClick, true), 0);
     return () => { clearTimeout(t); document.removeEventListener('click', onDocClick, true); };
   }, [moreFilterOpen]);
-  /** 图片预览层：列表/详情里点击图片统一打开此预览，右下角下载 */
+
   const [overlayImages, setOverlayImages] = useState<{ urls: string[]; index: number } | null>(null);
   const [copiedCustomerId, setCopiedCustomerId] = useState<string | null>(null);
-  /** 自定义「复制成功」轻提示（非 alert） */
   const [showCopyToast, setShowCopyToast] = useState(false);
   const copyToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const handleCopyCustomerInfo = (text: string) => {
@@ -536,11 +531,9 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
     }
   };
   useEffect(() => () => { if (copyToastTimerRef.current) clearTimeout(copyToastTimerRef.current); }, []);
-  /** 发货/凭证修改记录折叠：默认折叠 */
+  
   const [expandedShippingLogs, setExpandedShippingLogs] = useState(false);
 
-  // --- Mobile Enhancements State ---
-  // Read Status (LocalStorage)
   const [readOrderIds, setReadOrderIds] = useState<Set<string>>(() => {
     try {
       const saved = localStorage.getItem('readOrderIds');
@@ -550,10 +543,8 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
     }
   });
 
-  // Collapsible Cards
   const [expandedOrderIds, setExpandedOrderIds] = useState<Set<string>>(new Set());
 
-  // 移动端多选删除（微信聊天记录式）
   const [mobileSelectMode, setMobileSelectMode] = useState(false);
   const [selectedOrderIds, setSelectedOrderIds] = useState<Set<string>>(new Set());
   const toggleMobileSelect = (id: string) => {
@@ -598,7 +589,6 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
       .catch((err) => alert(err?.message || '删除失败'));
   };
 
-  // Quick Settle Modal（未结账->已结账已改为直接切换，此弹窗仅作成本填写入口保留或后续可删）
   const [quickSettleModal, setQuickSettleModal] = useState<{
     open: boolean;
     orderId: string;
@@ -613,7 +603,6 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
     shippingCost: ''
   });
 
-  // 反向切换确认弹窗（已结账->未结账、拿货已结->拿货未结），使用项目设计的弹窗样式
   const [confirmReverseModal, setConfirmReverseModal] = useState<{
     open: boolean;
     type: 'unsettle';
@@ -628,7 +617,6 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
   }>({ open: false, order: null, nextPickupSettled: false });
   const [pickupSettleNoteDraft, setPickupSettleNoteDraft] = useState('');
 
-  // Persist read status
   useEffect(() => {
     localStorage.setItem('readOrderIds', JSON.stringify(Array.from(readOrderIds)));
   }, [readOrderIds]);
@@ -660,18 +648,17 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
       return next;
     });
   };
+
   const handleQuickSettle = (order: Order) => {
     if (!canSettle) return;
     if (order.settled) {
-      // 已结账 -> 未结账：使用自定义确认弹窗
       setConfirmReverseModal({ open: true, type: 'unsettle', orderId: order.id, order });
     } else {
-      // 未结账 -> 已结账：直接切换，不弹窗
       onSettleOrder?.(order.id, { settled: true })
         .then(() => {
           onRefresh?.();
           toggleOrderRead(order.id);
-          orderApi.getStats().then(setOrderStats).catch(() => {});
+          orderApi.getStats().then(setOrderStats).catch(() => { });
         })
         .catch((e: any) => alert(e?.message || '操作失败'));
     }
@@ -703,17 +690,15 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
   const submitQuickSettle = async () => {
     const { orderId, costPrice, shippingCost } = quickSettleModal;
     try {
-      // 1. Update Cost
       if (canCost && onUpdateCost) {
         const cp = costPrice !== '' ? parseFloat(costPrice) : 0;
         const sc = shippingCost !== '' ? parseFloat(shippingCost) : 0;
         await onUpdateCost(orderId, { costPrice: cp, shippingCost: sc });
       }
-      // 2. Mark as Settled
       if (canSettle && onSettleOrder) {
         await onSettleOrder(orderId, { settled: true });
       }
-      toggleOrderRead(orderId); // Action implies read
+      toggleOrderRead(orderId);
       setQuickSettleModal(prev => ({ ...prev, open: false }));
       onRefresh?.();
       orderApi.getStats().then(setOrderStats).catch(() => { });
@@ -722,18 +707,15 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
     }
   };
 
-  /** 同客户订单提醒弹窗（自定义，非系统 alert） */
   const [sameCustomerModalOpen, setSameCustomerModalOpen] = useState(false);
   const [sameCustomerOrderList, setSameCustomerOrderList] = useState<Order[]>([]);
   const pendingShipCallbackRef = useRef<(() => void) | null>(null);
-  /** 结账备注编辑（详情内） */
+  
   const [settleNoteEdit, setSettleNoteEdit] = useState('');
   const [settleSubmitting, setSettleSubmitting] = useState(false);
-  /** 成本编辑（详情内） */
   const [costEdit, setCostEdit] = useState({ costPrice: '', shippingCost: '' });
   const [costSubmitting, setCostSubmitting] = useState(false);
 
-  // URL 参数（来自 /orders?filter=...&orderId=...），仅用于初始化状态下拉
   const [searchParams, setSearchParams] = useSearchParams();
   const urlFilter = searchParams.get('filter');
   const urlOrderId = searchParams.get('orderId');
@@ -756,14 +738,10 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
     setSearchParams(next, { replace: true });
   };
 
-  // 微信筛选项来自接口全量（wechatAccounts），不再从订单中提取
-
-  // Modal State
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [actionMode, setActionMode] = useState<ActionMode>('none');
   const [actionSubmitting, setActionSubmitting] = useState(false);
 
-  // Form State for Actions
   const [actionFile, setActionFile] = useState<File | null>(null);
   const [actionFilePreview, setActionFilePreview] = useState<string | null>(null);
   const [actionData, setActionData] = useState<any>({});
@@ -784,7 +762,6 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
     };
   }, []);
 
-  /** 弹层打开时锁定 body 滚动，关闭时恢复，减少移动端闪一下 */
   useEffect(() => {
     const open = actionMode !== 'none' && selectedOrder;
     if (open) {
@@ -799,7 +776,6 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
     }
   }, [actionMode, selectedOrder]);
 
-  // 滚动触底加载更多（移动端与桌面端各一个 sentinel，均观察）
   useEffect(() => {
     if (!onLoadMore || !hasMore || loadingMore) return;
     const els = [loadMoreSentinelRef.current, loadMoreSentinelDesktopRef.current].filter(Boolean) as HTMLElement[];
@@ -814,7 +790,6 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
     return () => obs.disconnect();
   }, [onLoadMore, hasMore, loadingMore]);
 
-  /** 图片地址：OSS 等完整 URL 直接用，否则加 /api/v1 前缀（兼容旧本地路径） */
   const toImageSrc = (url: string | null | undefined): string => {
     if (!url) return '';
     const fixed = url
@@ -846,11 +821,8 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
         (order.orderNo && order.orderNo.toLowerCase().includes(activeSearchText.toLowerCase()));
 
       const matchesStatus = statusFilter === 'ALL' || order.status === statusFilter;
-
       const matchesWechatAccount = !wechatAccountFilter || order.wechatAccountId === wechatAccountFilter;
-
       const matchesBrand = !brandFilter || (order.brand && order.brand === brandFilter);
-
       const matchesRead = !readFilter || (readFilter === 'read' && readOrderIds.has(order.id)) || (readFilter === 'unread' && !readOrderIds.has(order.id));
       const matchesSettled = !settledFilter || (settledFilter === 'settled' && order.settled) || (settledFilter === 'unsettled' && !order.settled);
       const matchesPickupSettled = !pickupSettledFilter || (pickupSettledFilter === 'pickup_settled' && order.pickupSettled) || (pickupSettledFilter === 'pickup_unsettled' && !order.pickupSettled);
@@ -859,7 +831,6 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
         ? [OrderStatus.PENDING_SHIP, OrderStatus.SHIPPED].includes(order.status)
         : true;
 
-      // 客服端隐藏已完成超过3天的订单
       let matchesRoleRule = true;
       if (role === Role.CS && order.status === OrderStatus.COMPLETED) {
         const updatedAt = new Date(order.updatedAt || order.createdAt);
@@ -881,14 +852,12 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
       );
     });
 
-    // 按创建时间倒序：最新在上；展示序号自上而下为 N…1（N=本列表条数）
     const sorted = [...base].sort((a, b) => {
       const tA = new Date(a.createdAt || 0).getTime();
       const tB = new Date(b.createdAt || 0).getTime();
       return tB - tA;
     });
 
-    // 如果从 URL 传了 orderId，则将该订单临时排到最前面并用于高亮
     if (!urlOrderId) return sorted;
     const idx = sorted.findIndex(o => o.id === urlOrderId);
     if (idx === -1) return sorted;
@@ -975,15 +944,12 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
     });
   }, [listScrollStorageKey, listScrollFp, filteredOrders.length, orders.length]);
 
-  // Handle Search Action
   const handleSearch = () => {
-    // 立即生效搜索，避免额外延迟
     setSearchLoading(true);
     setActiveSearchText(searchText.trim());
     setSearchLoading(false);
   };
 
-  // Handle Enter Key
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter') {
       handleSearch();
@@ -1001,24 +967,8 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
     }
   };
 
-  /** 移动端创建时间展示：26年1月27日 */
-  const formatCreateTime = (iso?: string) => {
-    if (!iso) return '';
-    try {
-      const d = new Date(iso);
-      const y = d.getFullYear() % 100;
-      const m = d.getMonth() + 1;
-      const day = d.getDate();
-      return `${y}年${m}月${day}日`;
-    } catch {
-      return '';
-    }
-  };
-
-  // --- Logic for Mobile Actions ---
-
   const openActionMenu = async (order: Order) => {
-    toggleOrderRead(order.id); // Action implies read
+    toggleOrderRead(order.id); 
     setActionMode('menu');
     setActionData({});
     setActionFile(null);
@@ -1070,14 +1020,12 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
       p.then(done).catch(err).finally(() => setActionSubmitting(false));
     };
 
-    // Helper to merge wechatAccountId if present
     const getPayload = (base: any) => {
       const p = { ...base };
       if (actionData.wechatAccountId) p.wechatAccountId = actionData.wechatAccountId;
       return p;
     };
 
-    /** 二次确认弹窗：发货/完成/异常/退换货/调货时需用户再次确认，zIndex 高于订单详情弹层 */
     const confirmAndRun = (actionLabel: string, doRun: () => void) => {
       staticDialog.confirm('确认操作', `确定要将此订单${actionLabel}吗？请核对信息无误后再提交。`, { okText: '确定提交', cancelText: '取消', variant: 'default' }).then((ok) => { if (ok) doRun(); });
     };
@@ -1185,456 +1133,128 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
     }
   };
 
+  const pageTitle = mode === 'delivery' ? '发货记录' : '订单列表';
+  const pageStats = useMemo(() => {
+    const pendingShip = filteredOrders.filter((order) => order.status === OrderStatus.PENDING_SHIP).length;
+    const unsettled = filteredOrders.filter((order) => !order.settled).length;
+    const pickupUnsettled = filteredOrders.filter((order) => !order.pickupSettled).length;
+    return {
+      total: filteredOrders.length,
+      pendingShip,
+      unsettled,
+      pickupUnsettled,
+    };
+  }, [filteredOrders]);
+
   return (
-    <div className="flex flex-col h-full overflow-hidden -mx-4 -mt-4 md:mx-0 md:mt-0 w-[calc(100%+2rem)] md:w-full">
-
-      {/* Filters Bar - Mobile: Apple Style Compact, Desktop: Standard */}
-      <div className="w-full bg-white/80 backdrop-blur-xl sticky top-0 z-20 border-b border-gray-200/50 transition-all md:bg-[#f2f2f7] md:border-0 md:static md:p-4 md:rounded-none">
-        <div className="px-3 py-2 md:hidden">
-          {/* Mobile Layout: Search Row + Horizontal Filters */}
-          <div className="space-y-3">
-            {/* Search Bar：移动端搜索按钮放入框内 */}
-            <div className="relative flex items-center rounded-[10px] bg-[#767680]/10 focus-within:bg-[#767680]/20 transition-colors">
-              <div className="absolute left-0 pl-3 flex items-center pointer-events-none">
-                <Search className="h-4 w-4 text-gray-400" />
-              </div>
-              <input
-                type="text"
-                className="block w-full pl-9 pr-16 py-2 rounded-[10px] bg-transparent border-0 text-[15px] leading-5 text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-0 transition-colors"
-                placeholder={mode === 'delivery' ? '搜索单号、顾客' : '搜索顾客、商品、单号'}
-                value={searchText}
-                onChange={(e) => setSearchText(e.target.value)}
-                onKeyDown={handleKeyDown}
-              />
-              <div className="absolute inset-y-0 right-0 flex items-center gap-0.5 pr-1">
-                {searchText ? (
-                  <button
-                    onClick={() => { setSearchText(''); setActiveSearchText(''); }}
-                    className="p-1.5 rounded-full active:opacity-70"
-                    aria-label="清空"
-                  >
-                    <div className="bg-gray-400 rounded-full p-0.5">
-                      <X className="h-3 w-3 text-white" />
-                    </div>
-                  </button>
-                ) : null}
-                <button
-                  onClick={handleSearch}
-                  disabled={searchLoading}
-                  className="flex-shrink-0 h-7 px-2.5 rounded-md bg-[#007AFF] text-white text-xs font-medium active:opacity-90 disabled:opacity-60 flex items-center justify-center min-w-[44px]"
-                >
-                  {searchLoading ? (
-                    <div className="animate-spin rounded-full h-3.5 w-3.5 border-2 border-white border-t-transparent" />
-                  ) : (
-                    '搜索'
-                  )}
-                </button>
-              </div>
-            </div>
-
-            {/* Horizontal Scrollable Filters */}
-            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pr-2 pb-1 -mx-3 px-3">
-              {/* Status Filter */}
-              <div className="relative flex-shrink-0">
-                <select
-                  value={statusFilter}
-                  onChange={(e) => handleStatusFilterChange(e.target.value)}
-                  className="appearance-none bg-gray-100 text-gray-700 rounded-full h-7 pl-3 pr-7 text-xs font-medium border-0 outline-none"
-                  style={{ backgroundImage: 'none' }}
-                >
-                  <option value="ALL">全部状态</option>
-                  {Object.values(OrderStatus).map(s => (
-                    <option key={s} value={s}>{getOrderStatusText(s)}</option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Wechat Filter */}
-              <div className="relative flex-shrink-0">
-                <select
-                  value={wechatAccountFilter}
-                  onChange={(e) => setWechatAccountFilter(e.target.value)}
-                  className="appearance-none bg-gray-100 text-gray-700 rounded-full h-7 pl-3 pr-7 text-xs font-medium border-0 outline-none"
-                  style={{ backgroundImage: 'none' }}
-                >
-                  <option value="">全部微信</option>
-                  {wechatAccounts.map((a) => <option key={a.id} value={a.id}>{a.accountName}</option>)}
-                </select>
-              </div>
-
-              {/* Brand Filter */}
-              <div className="relative flex-shrink-0">
-                <select
-                  value={brandFilter}
-                  onChange={(e) => setBrandFilter(e.target.value)}
-                  className="appearance-none bg-gray-100 text-gray-700 rounded-full h-7 pl-3 pr-7 text-xs font-medium border-0 outline-none"
-                  style={{ backgroundImage: 'none' }}
-                >
-                  <option value="">全部品牌</option>
-                  {(todayBrands || []).map((b) => <option key={b} value={b}>{b}</option>)}
-                </select>
-              </div>
-
-              {/* Date Filter（移动端：弹层用 Portal 挂到 body，避免被 overflow 裁剪） */}
-              {onDateRangeChange && (
-                <div ref={calendarRefMobile} className="relative">
+    <div className="min-h-screen bg-gray-50 flex flex-col">
+      <div className="bg-white sticky top-0 z-20 shadow-sm border-b border-gray-100">
+        {!mobileSelectMode ? (
+          <>
+            <div className="flex items-center justify-between p-4">
+              <h1 className="text-xl font-bold text-gray-900">{pageTitle}</h1>
+              <div className="flex space-x-2">
+                {canDelete && (
                   <button
                     type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setCalendarOpen(calendarOpen === 'start' ? null : 'start');
+                    onClick={() => {
+                      setMobileSwipe(null);
+                      setSelectedOrderIds(new Set());
+                      setMobileSelectMode(true);
                     }}
-                    className={`flex-shrink-0 px-3 h-7 flex items-center gap-1 rounded-full text-xs font-medium transition-colors ${(dateRange.startDate || dateRange.endDate)
-                      ? 'bg-blue-50 text-blue-600 border border-blue-100'
-                      : 'bg-gray-100 text-gray-700'
-                      }`}
+                    className="p-2 text-gray-600 hover:bg-gray-100 rounded-full transition-colors"
                   >
-                    <CalendarDays size={12} />
-                    <span>{(dateRange.startDate && dateRange.endDate) ? `${dateRange.startDate.slice(5).replace('-', '/')}...` : '日期'}</span>
-                  </button>
-
-                  {/* Date Picker Dropdown（移动端）：Portal 到 body，固定定位 */}
-                  {(calendarOpen === 'start' || calendarOpen === 'end') && createPortal(
-                    <div
-                      ref={calendarDropdownRef}
-                      className="fixed z-[9998] left-3 right-3 bg-white rounded-2xl shadow-xl border border-gray-200 p-4 max-h-[85vh] overflow-y-auto"
-                      style={{ top: Math.min(120, typeof window !== 'undefined' ? window.innerHeight * 0.15 : 120) }}
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <div className="flex items-center justify-between mb-3">
-                        <h3 className="font-bold text-gray-800 text-sm">选择日期</h3>
-                        <button type="button" onClick={() => setCalendarOpen(null)} className="p-1.5 rounded-full hover:bg-gray-100" aria-label="关闭"><X size={18} /></button>
-                      </div>
-                      <div className="grid grid-cols-2 gap-2 mb-3">
-                        <button
-                          type="button"
-                          className={`p-2.5 rounded-xl border text-left ${calendarOpen === 'start' ? 'border-indigo-500 bg-indigo-50' : 'border-gray-200'}`}
-                          onClick={() => setCalendarOpen('start')}
-                        >
-                          <div className="text-xs text-gray-500">开始</div>
-                          <div className="font-medium text-sm">{localStartDate || '未选'}</div>
-                        </button>
-                        <button
-                          type="button"
-                          className={`p-2.5 rounded-xl border text-left ${calendarOpen === 'end' ? 'border-indigo-500 bg-indigo-50' : 'border-gray-200'}`}
-                          onClick={() => setCalendarOpen('end')}
-                        >
-                          <div className="text-xs text-gray-500">结束</div>
-                          <div className="font-medium text-sm">{localEndDate || '未选'}</div>
-                        </button>
-                      </div>
-                      <div className="calendar-apple mb-3">
-                        <Calendar
-                          value={calendarOpen === 'start' ? (localStartDate ? new Date(localStartDate) : null) : (localEndDate ? new Date(localEndDate) : null)}
-                          onChange={(v) => {
-                            const dateStr = v ? formatDateForInput(new Date(v as Date)) : '';
-                            if (calendarOpen === 'start') {
-                              setLocalStartDate(dateStr);
-                              setCalendarOpen('end');
-                            } else {
-                              setLocalEndDate(dateStr);
-                              // 不在此处关闭，等用户点击「确认」再关闭
-                            }
-                          }}
-                          locale="zh-CN"
-                          className="!w-full !border-0 !bg-transparent !font-sans"
-                        />
-                      </div>
-                      <div className="flex gap-2">
-                        <button
-                          type="button"
-                          onClick={() => { setLocalStartDate(''); setLocalEndDate(''); onDateRangeChange({}); setCalendarOpen(null); }}
-                          className="flex-1 py-2 rounded-xl bg-gray-100 text-gray-600 text-sm font-medium"
-                        >
-                          重置
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => { onDateRangeChange({ startDate: localStartDate || undefined, endDate: localEndDate || undefined }); setCalendarOpen(null); }}
-                          className="flex-1 py-2 rounded-xl bg-indigo-600 text-white text-sm font-medium"
-                        >
-                          确认
-                        </button>
-                      </div>
-                    </div>,
-                    document.body
-                  )}
-                </div>
-              )}
-
-              {/* 更多筛选（移动端）：仅一个加粗下拉箭头，点击弹出弹窗；放在日期后不挤日期 */}
-              <div className="flex-shrink-0 ml-1" ref={moreFilterRefMobile}>
-                <button
-                  type="button"
-                  onClick={(e) => { e.stopPropagation(); setMoreFilterOpen((v) => !v); }}
-                  className={`flex items-center justify-center w-8 h-7 rounded-full transition-colors ${moreFilterOpen ? 'bg-blue-50 text-blue-600 border border-blue-200' : 'bg-gray-100 text-gray-600 border border-gray-200'}`}
-                  aria-label="更多筛选"
-                >
-                  <ChevronDown size={20} strokeWidth={2.5} className={moreFilterOpen ? 'rotate-180' : ''} />
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* 更多筛选弹窗（移动端）：Portal 到 body，与日期选择器同风格 */}
-        {moreFilterOpen && createPortal(
-          <div
-            className="fixed inset-0 z-[9998] flex items-end sm:items-center justify-center bg-black/40"
-            onClick={() => setMoreFilterOpen(false)}
-          >
-            <div
-              ref={moreFilterPopupRef}
-              className="w-full max-w-sm bg-white rounded-t-2xl sm:rounded-2xl shadow-xl border border-gray-200 p-4 max-h-[85vh] relative overflow-visible"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="font-bold text-gray-800 text-base">更多筛选</h3>
-                <button type="button" onClick={() => setMoreFilterOpen(false)} className="p-1.5 rounded-full hover:bg-gray-100" aria-label="关闭"><X size={20} /></button>
-              </div>
-            <div className="space-y-4">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-sm text-gray-600 flex-shrink-0">已读/未读</span>
-                  <select value={readFilter} onChange={(e) => setReadFilter(e.target.value)} className="form-select text-sm flex-1 max-w-[120px]">
-                    <option value="">全部</option>
-                    <option value="read">已读</option>
-                    <option value="unread">未读</option>
-                  </select>
-                </div>
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-sm text-gray-600 flex-shrink-0">结账</span>
-                  <select value={settledFilter} onChange={(e) => setSettledFilter(e.target.value)} className="form-select text-sm flex-1 max-w-[120px]">
-                    <option value="">全部</option>
-                    <option value="unsettled">未结账</option>
-                    <option value="settled">已结账</option>
-                  </select>
-                </div>
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-sm text-gray-600 flex-shrink-0">拿货结账</span>
-                  <select value={pickupSettledFilter} onChange={(e) => setPickupSettledFilter(e.target.value)} className="form-select text-sm flex-1 max-w-[120px]">
-                    <option value="">全部</option>
-                    <option value="pickup_unsettled">拿货未结</option>
-                    <option value="pickup_settled">拿货已结</option>
-                  </select>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setMoreFilterOpen(false)}
-                className="mt-4 w-full py-2.5 rounded-xl bg-[#007AFF] text-white text-sm font-medium"
-              >
-                完成
-              </button>
-            </div>
-          </div>,
-          document.body
-        )}
-
-        {/* Desktop View (Keep Original) */}
-        <div className="hidden md:flex flex-col gap-3">
-          {/* 搜索框：移动端单行紧凑 */}
-          <div className="flex items-center gap-1.5 md:gap-2">
-            <div className="relative flex-1 min-w-0">
-              <div className="absolute inset-y-0 left-0 pl-3 md:pl-4 flex items-center pointer-events-none">
-                <Search className="h-4 w-4 md:h-5 md:w-5 text-[#8e8e93]" />
-              </div>
-              <input
-                type="text"
-                className="block w-full pl-9 pr-8 md:pl-11 md:pr-10 py-2 md:py-3 rounded-lg md:rounded-xl bg-white/90 border border-[#e5e5ea] text-[14px] md:text-[15px] text-[#1c1c1e] placeholder-[#8e8e93] focus:bg-white focus:border-[#c7c7cc] focus:outline-none focus:ring-2 focus:ring-[#e5e5ea] transition-all"
-                placeholder={mode === 'delivery' ? '搜索单号、顾客' : '搜索顾客、商品、订单号'}
-                value={searchText}
-                onChange={(e) => setSearchText(e.target.value)}
-                onKeyDown={handleKeyDown}
-              />
-              {searchText && (
-                <button
-                  onClick={() => { setSearchText(''); setActiveSearchText(''); }}
-                  className="absolute inset-y-0 right-0 pr-3 md:pr-4 flex items-center text-[#8e8e93] active:opacity-70"
-                >
-                  <X className="h-4 w-4 md:h-5 md:w-5" />
-                </button>
-              )}
-            </div>
-            <button
-              onClick={handleSearch}
-              disabled={searchLoading}
-              className="flex-shrink-0 inline-flex items-center justify-center px-3 py-2 md:px-5 md:py-3 rounded-lg md:rounded-xl bg-[#007AFF] text-white text-[13px] md:text-[15px] font-medium active:opacity-90 disabled:opacity-60 transition-opacity"
-            >
-              {searchLoading ? (
-                <>
-                  <div className="animate-spin rounded-full h-3.5 w-3.5 md:h-4 md:w-4 border-2 border-white border-t-transparent mr-1.5 md:mr-2" />
-                  搜索
-                </>
-              ) : (
-                '搜索'
-              )}
-            </button>
-          </div>
-
-          {/* 筛选：移动端更小胶囊，单行横向 */}
-          <div className="flex flex-wrap items-center gap-1.5 md:gap-2">
-            <div className="inline-flex items-center gap-1 md:gap-2 bg-white/90 rounded-lg md:rounded-xl px-2 py-1.5 md:px-3 md:py-2 border border-[#e5e5ea] min-w-0">
-              <Filter className="h-3.5 w-3.5 md:h-4 md:w-4 text-[#8e8e93] flex-shrink-0" />
-              <select value={statusFilter} onChange={(e) => handleStatusFilterChange(e.target.value)}
-                className="appearance-none text-[12px] md:text-[13px] bg-transparent border-0 outline-none max-w-[80px] md:max-w-[100px] text-[#1c1c1e]">
-                <option value="ALL">全部状态</option>
-                {Object.values(OrderStatus).map(s => <option key={s} value={s}>{getOrderStatusText(s)}</option>)}
-              </select>
-            </div>
-            <div className="inline-flex items-center gap-1 md:gap-2 bg-white/90 rounded-lg md:rounded-xl px-2 py-1.5 md:px-3 md:py-2 border border-[#e5e5ea] min-w-0">
-              <span className="text-[12px] md:text-[13px] text-[#8e8e93] flex-shrink-0">微信</span>
-              <select value={wechatAccountFilter} onChange={(e) => setWechatAccountFilter(e.target.value)}
-                className="appearance-none text-[12px] md:text-[13px] bg-transparent border-0 outline-none max-w-[80px] md:max-w-[100px] text-[#1c1c1e]">
-                <option value="">全部</option>
-                {wechatAccounts.map((a) => <option key={a.id} value={a.id}>{a.accountName}</option>)}
-              </select>
-            </div>
-            <div className="md:hidden inline-flex items-center gap-1 bg-white/90 rounded-lg px-2 py-1.5 border border-[#e5e5ea] min-w-0">
-              <span className="text-[12px] text-[#8e8e93] flex-shrink-0">品牌</span>
-              <Select
-                popupMatchSelectWidth={false}
-                value={brandFilter}
-                onChange={setBrandFilter}
-                allowClear
-                placeholder="全部"
-                options={[
-                  { label: '全部', value: '' },
-                  ...(todayBrands || []).map((b) => ({ label: b, value: b })),
-                ]}
-                variant="borderless"
-                size="small"
-                className="text-[12px] !bg-transparent min-w-0 w-full max-w-[64px]"
-                suffixIcon={<ChevronRight size={12} className="rotate-90 text-[#8e8e93] flex-shrink-0" />}
-              />
-            </div>
-
-            {/* 更多筛选（桌面端也打开同一弹窗） */}
-            <div className="relative" ref={moreFilterRef}>
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); setMoreFilterOpen((v) => !v); }}
-                className="inline-flex items-center gap-1 md:gap-2 bg-white/90 rounded-lg md:rounded-xl px-2 py-1.5 md:px-3 md:py-2 border border-[#e5e5ea] text-[12px] md:text-[13px] text-[#1c1c1e] min-w-0"
-              >
-                <Filter className="h-3.5 w-3.5 md:h-4 md:w-4 text-[#8e8e93] flex-shrink-0" />
-                <span className="text-[#8e8e93]">更多</span>
-                {moreFilterOpen ? <ChevronUp size={12} className="text-[#8e8e93]" /> : <ChevronDown size={12} className="text-[#8e8e93]" />}
-              </button>
-            </div>
-
-            {/* 按日期范围：移动端更小按钮 */}
-            {onDateRangeChange && (
-              <div className="flex flex-wrap items-center gap-1.5 md:gap-2 ml-0 md:ml-auto" ref={calendarRef}>
-                <div className="relative">
-                  <button
-                    type="button"
-                    onClick={(e) => { e.stopPropagation(); setCalendarOpen(calendarOpen === 'start' ? null : 'start'); }}
-                    className="flex items-center gap-1 md:gap-2 rounded-lg md:rounded-xl border border-[#e5e5ea] bg-white/90 px-2 py-1.5 md:px-3 md:py-2 text-[12px] md:text-[13px] text-[#1c1c1e] min-w-[90px] md:min-w-[120px] justify-between"
-                  >
-                    <CalendarDays className="h-3.5 w-3.5 md:h-4 md:w-4 text-[#8e8e93]" />
-                    <span className={localStartDate ? '' : 'text-[#8e8e93]'}>{localStartDate || '开始'}</span>
-                    <ChevronDown size={12} className="text-[#8e8e93] md:w-3.5 md:h-3.5" />
-                  </button>
-                  {calendarOpen === 'start' && (
-                    <div className="absolute left-0 top-full mt-1 z-50 rounded-2xl bg-white shadow-xl border border-[#e5e5ea] p-3 calendar-apple" onClick={(e) => e.stopPropagation()}>
-                      <Calendar
-                        value={localStartDate ? new Date(localStartDate) : null}
-                        onChange={(v) => { setLocalStartDate(v ? formatDateForInput(new Date(v as Date)) : ''); setCalendarOpen(null); }}
-                        locale="zh-CN"
-                        className="!border-0 !w-full !bg-transparent"
-                      />
-                    </div>
-                  )}
-                </div>
-                <span className="text-[#8e8e93] text-[12px] md:text-[13px]">至</span>
-                <div className="relative">
-                  <button
-                    type="button"
-                    onClick={(e) => { e.stopPropagation(); setCalendarOpen(calendarOpen === 'end' ? null : 'end'); }}
-                    className="flex items-center gap-1 md:gap-2 rounded-lg md:rounded-xl border border-[#e5e5ea] bg-white/90 px-2 py-1.5 md:px-3 md:py-2 text-[12px] md:text-[13px] text-[#1c1c1e] min-w-[90px] md:min-w-[120px] justify-between"
-                  >
-                    <CalendarDays className="h-3.5 w-3.5 md:h-4 md:w-4 text-[#8e8e93]" />
-                    <span className={localEndDate ? '' : 'text-[#8e8e93]'}>{localEndDate || '结束'}</span>
-                    <ChevronDown size={12} className="text-[#8e8e93] md:w-3.5 md:h-3.5" />
-                  </button>
-                  {calendarOpen === 'end' && (
-                    <div className="absolute left-0 top-full mt-1 z-50 rounded-2xl bg-white shadow-xl border border-[#e5e5ea] p-3 calendar-apple" onClick={(e) => e.stopPropagation()}>
-                      <Calendar
-                        value={localEndDate ? new Date(localEndDate) : null}
-                        onChange={(v) => { setLocalEndDate(v ? formatDateForInput(new Date(v as Date)) : ''); setCalendarOpen(null); }}
-                        locale="zh-CN"
-                        className="!border-0 !w-full !bg-transparent"
-                      />
-                    </div>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onDateRangeChange({ startDate: localStartDate || undefined, endDate: localEndDate || undefined })}
-                  className="px-2.5 py-1.5 md:px-4 md:py-2 rounded-lg md:rounded-xl bg-[#007AFF] text-white text-[12px] md:text-[13px] font-medium active:opacity-90"
-                >
-                  按时间
-                </button>
-                {(dateRange.startDate || dateRange.endDate) && (
-                  <button
-                    type="button"
-                    onClick={() => { setLocalStartDate(''); setLocalEndDate(''); onDateRangeChange({}); }}
-                    className="px-2 py-1.5 md:px-3 md:py-2 text-[12px] md:text-[13px] text-[#007AFF] active:opacity-70"
-                  >
-                    清除
+                    <CheckSquare size={20} />
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={() => setIsFilterExpanded((prev) => !prev)}
+                  className="flex items-center text-sm text-gray-600 bg-gray-100 px-3 py-1.5 rounded-full transition-colors hover:bg-gray-200"
+                >
+                  <Search size={14} className="mr-1" />
+                  检索
+                  <ChevronDown size={14} className={`ml-1 transition-transform ${isFilterExpanded ? 'rotate-180' : ''}`} />
+                </button>
+              </div>
+            </div>
+
+            {isFilterExpanded && (
+              <div className="px-4 pb-4 space-y-2 border-t border-gray-100 pt-3">
+                
+                <div className="flex space-x-2">
+                  <select value={wechatAccountFilter} onChange={(e) => setWechatAccountFilter(e.target.value)} className="form-select flex-1">
+                    <option value="">全部微信</option>
+                    {wechatAccounts.map((account) => (
+                      <option key={account.id} value={account.id}>
+                        {account.accountName}
+                      </option>
+                    ))}
+                  </select>
+                  <select value={brandFilter} onChange={(e) => setBrandFilter(e.target.value)} className="form-select flex-1">
+                    <option value="">全部品牌</option>
+                    {(todayBrands || []).map((brand) => (
+                      <option key={brand} value={brand}>
+                        {brand}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="flex items-center space-x-2 mt-2">
+                  <input type="date" value={localStartDate} onChange={(e) => setLocalStartDate(e.target.value)} className="form-input flex-1" />
+                  <span className="text-gray-400">-</span>
+                  <input type="date" value={localEndDate} onChange={(e) => setLocalEndDate(e.target.value)} className="form-input flex-1" />
+                </div>
+
+                
+
+                
+
+                
               </div>
             )}
-          </div>
-        </div>
-      </div>
-
-      {/* Mobile Stats Dashboard - 单行紧凑：订单总数/待发货|已发货/已结账/未结账 */}
-      <div className="md:hidden px-3 pt-1 pb-1">
-        <div className="flex items-stretch gap-1.5 overflow-x-auto no-scrollbar">
-          <div className="flex-1 min-w-0 bg-white rounded-xl px-1.5 py-1.5 shadow-[0_1px_4px_rgba(0,0,0,0.04)] flex flex-col items-center justify-center">
-            <span className="text-[10px] text-gray-500 font-medium leading-tight">订单总数</span>
-            <span className="text-sm font-bold text-gray-900 leading-tight">{orderStats?.total ?? orders.length}</span>
-          </div>
-          {mode !== 'delivery' && (
-            <div className="flex-1 min-w-0 bg-white rounded-xl px-1.5 py-1.5 shadow-[0_1px_4px_rgba(0,0,0,0.04)] flex flex-col items-center justify-center">
-              <span className="text-[10px] text-blue-500 font-medium leading-tight">待发货</span>
-              <span className="text-sm font-bold text-blue-600 leading-tight">{orderStats?.pendingShip ?? orders.filter(o => o.status === OrderStatus.PENDING_SHIP).length}</span>
-            </div>
-          )}
-          {mode !== 'all' && (
-            <div className="flex-1 min-w-0 bg-white rounded-xl px-1.5 py-1.5 shadow-[0_1px_4px_rgba(0,0,0,0.04)] flex flex-col items-center justify-center">
-              <span className="text-[10px] text-green-500 font-medium leading-tight">已发货</span>
-              <span className="text-sm font-bold text-green-600 leading-tight">{orderStats?.shipped ?? orders.filter(o => o.status === OrderStatus.SHIPPED || o.status === OrderStatus.COMPLETED).length}</span>
-            </div>
-          )}
-          <>
-            <div className="flex-1 min-w-0 bg-white rounded-xl px-1.5 py-1.5 shadow-[0_1px_4px_rgba(0,0,0,0.04)] flex flex-col items-center justify-center">
-              <span className="text-[10px] text-emerald-500 font-medium leading-tight">已结账</span>
-              <span className="text-sm font-bold text-emerald-600 leading-tight">{orderStats?.settled ?? 0}</span>
-            </div>
-            <div className="flex-1 min-w-0 bg-white rounded-xl px-1.5 py-1.5 shadow-[0_1px_4px_rgba(0,0,0,0.04)] flex flex-col items-center justify-center">
-              <span className="text-[10px] text-amber-500 font-medium leading-tight">未结账</span>
-              <span className="text-sm font-bold text-amber-600 leading-tight">{orderStats?.unsettled ?? 0}</span>
-            </div>
           </>
-        </div>
-        {canDelete && (
-          <div className="flex justify-end mt-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                setMobileSwipe(null);
-                setSelectedOrderIds(new Set());
-                setMobileSelectMode(true);
-              }}
-              className="text-xs font-medium text-indigo-600 px-2.5 py-1 rounded-lg border border-indigo-200 bg-white active:bg-indigo-50"
-            >
-              批量
+        ) : (
+          <div className="flex items-center justify-between p-4 bg-blue-50">
+            <button onClick={() => { setMobileSelectMode(false); setSelectedOrderIds(new Set()); setMobileSwipe(null); }} className="p-2 text-gray-600">
+              <X size={20} />
             </button>
+            <span className="text-blue-800 font-medium text-sm">已选择 {selectedOrderIds.size} 项</span>
+            <div className="flex space-x-2">
+              <button onClick={mobileSelectAll} className="text-sm font-medium text-blue-600 px-3 py-1">
+                全选
+              </button>
+              <button onClick={handleMobileBatchDelete} disabled={selectedOrderIds.size === 0} className="text-sm font-medium text-red-600 px-3 py-1 disabled:opacity-50 flex items-center">
+                <Trash2 size={16} className="mr-1" /> 删除
+              </button>
+            </div>
+          </div>
+        )}
+
+        {mode === 'delivery' ? (
+          <div className="px-4 py-3 bg-gray-50 shadow-inner">
+            <div className="text-sm text-gray-500">共找到 {pageStats.total} 条已发货记录</div>
+          </div>
+        ) : (
+          <div className="flex space-x-2 p-4 bg-gray-50 overflow-x-auto no-scrollbar pt-2 pb-3">
+            
+            <div className="flex-shrink-0 bg-white px-4 py-2.5 rounded-xl text-center shadow-sm border border-blue-100 flex items-center">
+              <span className="text-xs text-blue-600 mr-2">待发货</span>
+              <span className="text-lg font-bold text-blue-600">{pageStats.pendingShip}</span>
+            </div>
+            <div className="flex-shrink-0 bg-white px-4 py-2.5 rounded-xl text-center shadow-sm border border-orange-100 flex items-center">
+              <span className="text-xs text-orange-600 mr-2">未结账</span>
+              <span className="text-lg font-bold text-orange-600">{pageStats.unsettled}</span>
+            </div>
+            <div className="flex-shrink-0 bg-white px-4 py-2.5 rounded-xl text-center shadow-sm border border-purple-100 flex items-center">
+              <span className="text-xs text-purple-600 mr-2">拿货未结</span>
+              <span className="text-lg font-bold text-purple-600">{pageStats.pickupUnsettled}</span>
+            </div>
           </div>
         )}
       </div>
+
 
       <style>{`
         @keyframes marquee {
@@ -1646,204 +1266,246 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
           white-space: nowrap;
           animation: marquee 10s linear infinite;
         }
-        /* Pause animation on click/touch to read */
         .group:active .animate-marquee {
           animation-play-state: paused;
         }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
       `}</style>
 
-      {/* Mobile Card View - Redesigned with Pull-to-Refresh */}
-      <div className="block md:hidden flex-1 min-h-0 flex flex-col">
-        <PullToRefresh
-          onRefresh={onRefresh ?? (async () => { })}
-          className="flex-1 overflow-y-auto overscroll-contain pb-24 bg-gray-50"
-          disabled={!onRefresh}
-          scrollContainerRef={mobileListScrollRef}
-        >
-          {filteredOrders.length === 0 ? (
-            <div className="p-8 text-center text-gray-400">
-              <div className="bg-gray-50 rounded-full w-16 h-16 flex items-center justify-center mx-auto mb-3">
-                <Package className="w-8 h-8 text-gray-300" />
-              </div>
-              <p>暂无订单</p>
+      {/* Mobile Card View - List Wrapper modified to match new layout */}
+      <PullToRefresh
+        onRefresh={onRefresh ?? (async () => { })}
+        className="flex-1 overflow-y-auto pt-2 pb-10"
+        disabled={!onRefresh}
+        scrollContainerRef={mobileListScrollRef}
+      >
+        {filteredOrders.length === 0 ? (
+          <div className="flex flex-col items-center justify-center h-48 text-gray-400">
+            <div className="bg-gray-50 rounded-full w-16 h-16 flex items-center justify-center mx-auto mb-3">
+              <Package className="w-8 h-8 text-gray-300" />
             </div>
-          ) : (
-            <div className="px-3 space-y-3 pt-0">
-              {canDelete && mobileSelectMode && (
-                <div className="sticky top-0 z-10 -mx-3 px-3 py-2.5 bg-white border-b border-gray-200 flex items-center justify-between shadow-sm">
-                  <button
-                    type="button"
-                    onClick={mobileSelectAll}
-                    className="text-sm font-medium text-indigo-600"
-                  >
-                    {filteredOrders.length > 0 && filteredOrders.every((o) => selectedOrderIds.has(o.id)) ? '取消全选' : '全选'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleMobileBatchDelete}
-                    disabled={selectedOrderIds.size === 0}
-                    className="flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-medium bg-red-500 text-white disabled:opacity-40 disabled:cursor-not-allowed active:opacity-90"
-                  >
-                    <Trash2 size={16} />
-                    删除{selectedOrderIds.size > 0 ? `(${selectedOrderIds.size})` : ''}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { setMobileSelectMode(false); setSelectedOrderIds(new Set()); setMobileSwipe(null); }}
-                    className="text-sm font-medium text-gray-600"
-                  >
-                    完成
-                  </button>
-                </div>
-              )}
-              {
-                filteredOrders.map((order, index) => {
-                  const isExpanded = expandedOrderIds.has(order.id);
-                  const isRead = readOrderIds.has(order.id);
-                  const isException = order.status === OrderStatus.PENDING_EXCEPTION;
-                  const showFull = isExpanded || mobileSelectMode;
-                  const swipeOff = mobileSwipe?.id === order.id ? mobileSwipe.off : 0;
-                  const leftAccentStyle: React.CSSProperties | undefined =
-                    isException && isRead
-                      ? { background: 'linear-gradient(to bottom, #ef4444 50%, #3b82f6 50%)' }
-                      : isException
-                        ? { backgroundColor: '#ef4444' }
-                        : isRead
-                          ? { backgroundColor: '#3b82f6' }
-                          : undefined;
-                  return (
-                    <div key={order.id} className="relative">
+            <p className="text-sm">暂无订单</p>
+          </div>
+        ) : (
+          <div className="mx-auto w-full max-w-3xl px-3 space-y-3 md:px-0">
+            {
+              filteredOrders.map((order, index) => {
+                const isExpanded = expandedOrderIds.has(order.id);
+                const isRead = readOrderIds.has(order.id);
+                const isException = order.status === OrderStatus.PENDING_EXCEPTION;
+                const showFull = isExpanded || mobileSelectMode;
+                const swipeOff = mobileSwipe?.id === order.id ? mobileSwipe.off : 0;
+                const leftAccentStyle: React.CSSProperties | undefined =
+                  isException && isRead
+                    ? { background: 'linear-gradient(to bottom, #ef4444 50%, #3b82f6 50%)' }
+                    : isException
+                      ? { backgroundColor: '#ef4444' }
+                      : isRead
+                        ? { backgroundColor: '#3b82f6' }
+                        : undefined;
+                return (
+                  <div key={order.id} className="relative">
+                    <div
+                      className={`relative overflow-hidden rounded-xl shadow-sm border transition-all duration-300 isolate ${isRead ? 'bg-white border-gray-200' : 'bg-white border-gray-100'} ${urlOrderId === order.id ? 'ring-2 ring-indigo-500' : ''} ${mobileSelectMode && selectedOrderIds.has(order.id) ? 'ring-2 ring-indigo-500 bg-indigo-50/50' : ''}`}
+                    >
+                      {leftAccentStyle ? (
+                        <div
+                          className="pointer-events-none absolute left-0 top-0 bottom-0 z-20 w-1 rounded-l-[inherit]"
+                          style={leftAccentStyle}
+                          aria-hidden
+                        />
+                      ) : null}
+                      {canDelete && !mobileSelectMode && (
+                        <div className="absolute inset-y-0 right-0 z-0 flex w-[72px] items-center justify-center bg-red-500">
+                          <button
+                            type="button"
+                            className="h-full w-full text-sm font-medium text-white active:bg-red-600"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleMobileSwipeDelete(order);
+                            }}
+                          >
+                            删除
+                          </button>
+                        </div>
+                      )}
                       <div
-                        className={`relative overflow-hidden rounded-xl shadow-sm border transition-all duration-300 isolate ${isRead ? 'bg-white border-gray-200' : 'bg-white border-gray-100'} ${urlOrderId === order.id ? 'ring-2 ring-indigo-500' : ''} ${mobileSelectMode && selectedOrderIds.has(order.id) ? 'ring-2 ring-indigo-500 bg-indigo-50/50' : ''}`}
+                        className={`relative z-10 flex flex-col gap-3 bg-white p-4 ${mobileSwipeDragging ? '' : 'transition-transform duration-200 ease-out'}`}
+                        style={{ transform: `translateX(${swipeOff}px)` }}
+                        onClick={() => {
+                          if (mobileSelectMode) toggleMobileSelect(order.id);
+                          else if (mobileSwipe?.id === order.id && mobileSwipe.off < 0) setMobileSwipe(null);
+                        }}
+                        onTouchStart={(e) => {
+                          if (mobileSelectMode || !canDelete) return;
+                          const t = e.touches[0];
+                          if (!t) return;
+                          const ox = mobileSwipe?.id === order.id ? mobileSwipe.off : 0;
+                          swipeTouchRef.current = { id: order.id, ox, sx: t.clientX, sy: t.clientY };
+                          swipeLastOffRef.current = ox;
+                          setMobileSwipeDragging(true);
+                          if (mobileSwipe && mobileSwipe.id !== order.id) setMobileSwipe(null);
+                        }}
+                        onTouchMove={(e) => {
+                          const d = swipeTouchRef.current;
+                          if (!d || d.id !== order.id || mobileSelectMode || !canDelete) return;
+                          const t = e.touches[0];
+                          if (!t) return;
+                          const dx = t.clientX - d.sx;
+                          const dy = t.clientY - d.sy;
+                          if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+                          if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 12) {
+                            swipeTouchRef.current = null;
+                            setMobileSwipeDragging(false);
+                            setMobileSwipe((prev) => (prev?.id === order.id ? { id: order.id, off: d.ox } : prev));
+                            return;
+                          }
+                          let off = d.ox + dx;
+                          off = Math.max(-MOBILE_SWIPE_DELETE_W, Math.min(0, off));
+                          swipeLastOffRef.current = off;
+                          setMobileSwipe({ id: order.id, off });
+                        }}
+                        onTouchEnd={() => {
+                          const d = swipeTouchRef.current;
+                          if (d?.id === order.id) swipeTouchRef.current = null;
+                          setMobileSwipeDragging(false);
+                          if (!d || d.id !== order.id) return;
+                          const off = swipeLastOffRef.current;
+                          const snapped = off < -MOBILE_SWIPE_DELETE_W / 2 ? -MOBILE_SWIPE_DELETE_W : 0;
+                          setMobileSwipe(snapped === 0 ? null : { id: order.id, off: snapped });
+                        }}
+                        onTouchCancel={() => {
+                          const d = swipeTouchRef.current;
+                          if (d?.id === order.id) swipeTouchRef.current = null;
+                          setMobileSwipeDragging(false);
+                        }}
                       >
-                        {leftAccentStyle ? (
-                          <div
-                            className="pointer-events-none absolute left-0 top-0 bottom-0 z-20 w-1 rounded-l-[inherit]"
-                            style={leftAccentStyle}
-                            aria-hidden
-                          />
-                        ) : null}
-                        {canDelete && !mobileSelectMode && (
-                          <div className="absolute inset-y-0 right-0 z-0 flex w-[72px] items-center justify-center bg-red-500">
-                            <button
-                              type="button"
-                              className="h-full w-full text-sm font-medium text-white active:bg-red-600"
+                        {/** 1. Header: Seq/Checkbox, Customer, Status */}
+                        <div className={`flex items-center justify-between ${isRead ? 'grayscale-[0.8]' : ''}`}>
+                          <div className="flex min-w-0 flex-1 items-center gap-2">
+                            {mobileSelectMode ? (
+                              <div
+                                className={`flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-lg border-2 ${selectedOrderIds.has(order.id) ? 'border-indigo-600 bg-indigo-600' : 'border-gray-300 bg-white'}`}
+                                onClick={(e) => { e.stopPropagation(); toggleMobileSelect(order.id); }}
+                              >
+                                {selectedOrderIds.has(order.id) ? <Check className="h-4 w-4 text-white" strokeWidth={3} /> : null}
+                              </div>
+                            ) : (
+                              <div className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-lg bg-green-500 text-sm font-bold text-white shadow-sm">
+                                {filteredOrders.length - index}
+                              </div>
+                            )}
+                            <div
+                              className="group flex min-w-0 flex-1 cursor-pointer items-center gap-1 overflow-hidden text-sm font-medium text-gray-900"
+                              onClick={(e) => { e.stopPropagation(); handleCopyCustomerInfo(order.customerName); }}
+                            >
+                              <div className="animate-marquee min-w-max">
+                                <span>{order.customerName}</span>
+                                <span className="pl-6" aria-hidden="true">{order.customerName}</span>
+                              </div>
+                              <ChevronRight size={14} className="flex-shrink-0 text-gray-400" />
+                            </div>
+                          </div>
+                          <div className="flex flex-shrink-0 items-center gap-0.5">
+                            {!mobileSelectMode && (
+                              <button
+                                type="button"
+                                aria-expanded={isExpanded}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setMobileSwipe(null);
+                                  toggleOrderExpand(order.id);
+                                }}
+                                className="-mr-0.5 rounded-lg p-1 text-gray-500 active:bg-gray-100"
+                              >
+                                {isExpanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+                              </button>
+                            )}
+                            <span className={`text-xs font-medium px-1.5 py-0.5 rounded ${getStatusColor(order.status)}`}>
+                              {getOrderStatusDisplayText(order)}
+                            </span>
+                          </div>
+                        </div>
+
+                        {!showFull && (
+                          <div className="flex items-stretch gap-2" onClick={(e) => e.stopPropagation()}>
+                            {isRead ? (
+                              <div className="flex flex-shrink-0 flex-col justify-center self-center">
+                                <span className="text-[10px] font-semibold leading-tight text-blue-600">已读</span>
+                              </div>
+                            ) : null}
+                            <div
+                              className={`relative h-12 w-12 flex-shrink-0 overflow-hidden rounded-lg border border-gray-100 bg-gray-100 ${isRead ? 'grayscale-[0.8]' : ''}`}
                               onClick={(e) => {
                                 e.stopPropagation();
-                                handleMobileSwipeDelete(order);
+                                const imgs = getOrderImages(order);
+                                if (imgs.length > 0) setOverlayImages({ urls: imgs, index: 0 });
                               }}
                             >
-                              删除
-                            </button>
-                          </div>
-                        )}
-                        <div
-                          className={`relative z-10 flex flex-col gap-3 bg-white p-4 ${mobileSwipeDragging ? '' : 'transition-transform duration-200 ease-out'}`}
-                          style={{ transform: `translateX(${swipeOff}px)` }}
-                          onClick={() => {
-                            if (mobileSelectMode) toggleMobileSelect(order.id);
-                            else if (mobileSwipe?.id === order.id && mobileSwipe.off < 0) setMobileSwipe(null);
-                          }}
-                          onTouchStart={(e) => {
-                            if (mobileSelectMode || !canDelete) return;
-                            const t = e.touches[0];
-                            if (!t) return;
-                            const ox = mobileSwipe?.id === order.id ? mobileSwipe.off : 0;
-                            swipeTouchRef.current = { id: order.id, ox, sx: t.clientX, sy: t.clientY };
-                            swipeLastOffRef.current = ox;
-                            setMobileSwipeDragging(true);
-                            if (mobileSwipe && mobileSwipe.id !== order.id) setMobileSwipe(null);
-                          }}
-                          onTouchMove={(e) => {
-                            const d = swipeTouchRef.current;
-                            if (!d || d.id !== order.id || mobileSelectMode || !canDelete) return;
-                            const t = e.touches[0];
-                            if (!t) return;
-                            const dx = t.clientX - d.sx;
-                            const dy = t.clientY - d.sy;
-                            if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
-                            if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 12) {
-                              swipeTouchRef.current = null;
-                              setMobileSwipeDragging(false);
-                              setMobileSwipe((prev) => (prev?.id === order.id ? { id: order.id, off: d.ox } : prev));
-                              return;
-                            }
-                            let off = d.ox + dx;
-                            off = Math.max(-MOBILE_SWIPE_DELETE_W, Math.min(0, off));
-                            swipeLastOffRef.current = off;
-                            setMobileSwipe({ id: order.id, off });
-                          }}
-                          onTouchEnd={() => {
-                            const d = swipeTouchRef.current;
-                            if (d?.id === order.id) swipeTouchRef.current = null;
-                            setMobileSwipeDragging(false);
-                            if (!d || d.id !== order.id) return;
-                            const off = swipeLastOffRef.current;
-                            const snapped = off < -MOBILE_SWIPE_DELETE_W / 2 ? -MOBILE_SWIPE_DELETE_W : 0;
-                            setMobileSwipe(snapped === 0 ? null : { id: order.id, off: snapped });
-                          }}
-                          onTouchCancel={() => {
-                            const d = swipeTouchRef.current;
-                            if (d?.id === order.id) swipeTouchRef.current = null;
-                            setMobileSwipeDragging(false);
-                          }}
-                        >
-                          {/** 1. Header: Seq/Checkbox, Customer, Status */}
-                          <div className={`flex items-center justify-between ${isRead ? 'grayscale-[0.8]' : ''}`}>
-                            <div className="flex min-w-0 flex-1 items-center gap-2">
-                              {mobileSelectMode ? (
-                                <div
-                                  className={`flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-lg border-2 ${selectedOrderIds.has(order.id) ? 'border-indigo-600 bg-indigo-600' : 'border-gray-300 bg-white'}`}
-                                  onClick={(e) => { e.stopPropagation(); toggleMobileSelect(order.id); }}
-                                >
-                                  {selectedOrderIds.has(order.id) ? <Check className="h-4 w-4 text-white" strokeWidth={3} /> : null}
-                                </div>
+                              {getOrderImages(order).length > 0 ? (
+                                <img src={getOrderImages(order)[0]} alt="" className="h-full w-full object-cover" />
                               ) : (
-                                <div className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-lg bg-green-500 text-sm font-bold text-white shadow-sm">
-                                  {filteredOrders.length - index}
-                                </div>
+                                <div className="flex h-full w-full items-center justify-center text-gray-300"><FileText size={18} /></div>
                               )}
-                              <div
-                                className="group flex min-w-0 flex-1 cursor-pointer items-center gap-1 overflow-hidden text-sm font-medium text-gray-900"
-                                onClick={(e) => { e.stopPropagation(); handleCopyCustomerInfo(order.customerName); }}
-                              >
-                                <div className="animate-marquee min-w-max">
-                                  <span>{order.customerName}</span>
-                                  <span className="pl-6" aria-hidden="true">{order.customerName}</span>
+                            </div>
+                            <div className={`flex min-w-0 flex-1 flex-col justify-center gap-1 ${isRead ? 'grayscale-[0.8]' : ''}`}>
+                              <div className="text-xs font-medium leading-snug text-gray-900 line-clamp-1" title={getProductDisplayName(order)}>
+                                {getProductDisplayName(order)}
+                              </div>
+                              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                                <div className="flex items-center gap-1">
+                                  <span className={`text-[10px] font-medium ${order.settled ? 'text-emerald-600' : 'text-gray-500'}`}>
+                                    {order.settled ? '已结账' : '未结账'}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    role="switch"
+                                    aria-checked={order.settled}
+                                    disabled={!canSettle}
+                                    title={!canSettle ? '无结账权限，仅可查看' : undefined}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleQuickSettle(order);
+                                    }}
+                                    className={`relative inline-flex h-5 w-9 flex-shrink-0 rounded-full border-2 border-transparent transition-colors focus:outline-none disabled:cursor-not-allowed disabled:opacity-55 ${order.settled ? 'bg-emerald-500' : 'bg-gray-200'}`}
+                                  >
+                                    <span className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition ${order.settled ? 'translate-x-4' : 'translate-x-0'}`} />
+                                  </button>
                                 </div>
-                                <ChevronRight size={14} className="flex-shrink-0 text-gray-400" />
+                                <div className="flex items-center gap-1">
+                                  <span className={`text-[10px] font-medium ${order.pickupSettled ? 'text-emerald-600' : 'text-gray-500'}`}>
+                                    {order.pickupSettled ? '拿货已结' : '拿货未结'}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    role="switch"
+                                    aria-checked={order.pickupSettled}
+                                    disabled={!canSettle}
+                                    title={!canSettle ? '无结账权限，仅可查看' : undefined}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      openPickupSettleModal(order);
+                                    }}
+                                    className={`relative inline-flex h-5 w-9 flex-shrink-0 rounded-full border-2 border-transparent transition-colors focus:outline-none disabled:cursor-not-allowed disabled:opacity-55 ${order.pickupSettled ? 'bg-emerald-500' : 'bg-gray-200'}`}
+                                  >
+                                    <span className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition ${order.pickupSettled ? 'translate-x-4' : 'translate-x-0'}`} />
+                                  </button>
+                                </div>
                               </div>
                             </div>
-                            <div className="flex flex-shrink-0 items-center gap-0.5">
-                              {!mobileSelectMode && (
-                                <button
-                                  type="button"
-                                  aria-expanded={isExpanded}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setMobileSwipe(null);
-                                    toggleOrderExpand(order.id);
-                                  }}
-                                  className="-mr-0.5 rounded-lg p-1 text-gray-500 active:bg-gray-100"
-                                >
-                                  {isExpanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-                                </button>
-                              )}
-                              <span className={`text-xs font-medium px-1.5 py-0.5 rounded ${getStatusColor(order.status)}`}>
-                                {getOrderStatusDisplayText(order)}
-                              </span>
+                            <div className={`flex flex-shrink-0 flex-col justify-center self-center text-xs font-medium text-[#FF5000] ${isRead ? 'grayscale-[0.8]' : ''}`}>
+                              <span>¥</span>{order.price}
                             </div>
                           </div>
+                        )}
 
-                          {!showFull && (
-                            <div className="flex items-stretch gap-2" onClick={(e) => e.stopPropagation()}>
-                              {isRead ? (
-                                <div className="flex flex-shrink-0 flex-col justify-center self-center">
-                                  <span className="text-[10px] font-semibold leading-tight text-blue-600">已读</span>
-                                </div>
-                              ) : null}
+                        {showFull && (
+                          <>
+                            {/** 2. Product Block */}
+                            <div className="flex gap-3">
                               <div
-                                className={`relative h-12 w-12 flex-shrink-0 overflow-hidden rounded-lg border border-gray-100 bg-gray-100 ${isRead ? 'grayscale-[0.8]' : ''}`}
+                                className="relative h-20 w-20 flex-shrink-0 overflow-hidden rounded-lg border border-gray-100 bg-gray-100"
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   const imgs = getOrderImages(order);
@@ -1853,16 +1515,115 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
                                 {getOrderImages(order).length > 0 ? (
                                   <img src={getOrderImages(order)[0]} alt="" className="h-full w-full object-cover" />
                                 ) : (
-                                  <div className="flex h-full w-full items-center justify-center text-gray-300"><FileText size={18} /></div>
+                                  <div className="flex h-full w-full items-center justify-center text-gray-300"><FileText size={20} /></div>
+                                )}
+                                {getOrderImages(order).length > 1 && (
+                                  <div className="absolute bottom-0 right-0 rounded-tl-md bg-black/60 px-1 text-[9px] text-white">
+                                    {getOrderImages(order).length}
+                                  </div>
                                 )}
                               </div>
-                              <div className={`flex min-w-0 flex-1 flex-col justify-center gap-1 ${isRead ? 'grayscale-[0.8]' : ''}`}>
-                                <div className="text-xs font-medium leading-snug text-gray-900 line-clamp-1" title={getProductDisplayName(order)}>
-                                  {getProductDisplayName(order)}
+                              <div className={`flex min-w-0 flex-1 flex-col justify-between ${isRead ? 'grayscale-[0.8]' : ''}`}>
+                                <div>
+                                  <div className="line-clamp-2 text-sm font-medium leading-relaxed text-gray-900" title={getProductDisplayName(order)}>
+                                    {getProductDisplayName(order)}
+                                  </div>
+                                  {order.productName && (
+                                    <div className="mt-1 inline-flex max-w-full rounded bg-gray-50 px-2 py-1 text-sm font-semibold text-gray-600 sm:px-1.5 sm:py-0.5 sm:text-[10px] sm:font-normal sm:text-gray-500">
+                                      <span className="truncate">规格: {order.productName}</span>
+                                    </div>
+                                  )}
                                 </div>
-                                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                                  <div className="flex items-center gap-1">
-                                    <span className={`text-[10px] font-medium ${order.settled ? 'text-emerald-600' : 'text-gray-500'}`}>
+                                <div className="mt-1 flex items-baseline justify-between">
+                                  <div className="font-medium text-[#FF5000]">
+                                    <span className="text-xs">¥</span><span className="text-lg">{order.price}</span>
+                                  </div>
+                                  <div className="text-xs text-gray-400">x{order.quantity}</div>
+                                </div>
+                              </div>
+                            </div>
+
+                            {/** 3. Details Box */}
+                            <div className={`flex flex-col gap-1.5 rounded-lg bg-gray-50 p-3 text-xs text-gray-600 ${isRead ? 'grayscale-[0.8]' : ''}`} onClick={(e) => e.stopPropagation()}>
+                              {order.status === OrderStatus.PENDING_EXCEPTION && (
+                                <div className="-mx-0.5 flex items-start gap-2 rounded-md border border-red-100 bg-red-50 px-2 py-2">
+                                  <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0 text-red-600" aria-hidden />
+                                  <div className="min-w-0 flex-1">
+                                    <div className="text-xs font-semibold text-red-800">待处理异常</div>
+                                    {order.exceptionNote?.trim() ? (
+                                      <div className="mt-1 break-words text-xs text-red-700/90">{order.exceptionNote}</div>
+                                    ) : null}
+                                  </div>
+                                </div>
+                              )}
+                              {order.stockType && (
+                                <div className="flex gap-2">
+                                  <span className="w-8 flex-shrink-0 text-gray-400">货源</span>
+                                  <span className={order.stockType === StockType.IN_STOCK ? 'text-green-600' : 'text-blue-600'}>
+                                    {getStockTypeText(order.stockType)}
+                                  </span>
+                                </div>
+                              )}
+                              {canViewCost && (
+                                <div className="flex items-center gap-2">
+                                  <span className="w-8 flex-shrink-0 text-gray-400">成本</span>
+                                  <span
+                                    className="cursor-pointer font-medium text-gray-800 underline decoration-dotted decoration-gray-400 underline-offset-2"
+                                    onClick={() => {
+                                      setQuickSettleModal({
+                                        open: true,
+                                        orderId: order.id,
+                                        action: 'settle',
+                                        costPrice: order.costPrice != null ? String(order.costPrice) : '',
+                                        shippingCost: order.shippingCost != null ? String(order.shippingCost) : ''
+                                      });
+                                    }}
+                                  >
+                                    {order.costPrice != null ? `¥${order.costPrice}` : '点击填写'}
+                                  </span>
+                                </div>
+                              )}
+                              <div className="flex gap-2">
+                                <span className="w-8 flex-shrink-0 text-gray-400">账号</span>
+                                <span className="truncate">
+                                  {order.createdBy?.name || '-'}
+                                  <span className="mx-1 text-gray-300">|</span>
+                                  WX: {order.wechatAccount?.accountName || '-'}
+                                </span>
+                              </div>
+                              {order.createdAt && (
+                                <div className="flex gap-2">
+                                  <span className="w-8 flex-shrink-0 text-gray-400">时间</span>
+                                  <span className="text-gray-500">
+                                    {(() => {
+                                      const d = new Date(order.createdAt);
+                                      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+                                    })()}
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+
+                            {/** 4. Footer */}
+                            {!mobileSelectMode && (
+                              <div className={`flex items-center justify-between pt-1 ${isRead ? 'grayscale-[0.8]' : ''}`} onClick={(e) => e.stopPropagation()}>
+                                <div className="flex items-center gap-1 pl-1 text-xs text-gray-400">
+                                  {isRead && (
+                                    <span
+                                      role="button"
+                                      tabIndex={0}
+                                      onClick={(e) => { e.stopPropagation(); toggleOrderUnread(order.id); }}
+                                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); toggleOrderUnread(order.id); } }}
+                                      className="inline-block h-2 w-2 flex-shrink-0 cursor-pointer rounded-full bg-green-500 hover:bg-green-600"
+                                      title="点击取消已读"
+                                      aria-label="取消已读"
+                                    />
+                                  )}
+                                  {isRead ? '已读' : ''}
+                                </div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className={`text-xs font-medium ${order.settled ? 'text-emerald-600' : 'text-gray-400'}`}>
                                       {order.settled ? '已结账' : '未结账'}
                                     </span>
                                     <button
@@ -1871,17 +1632,14 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
                                       aria-checked={order.settled}
                                       disabled={!canSettle}
                                       title={!canSettle ? '无结账权限，仅可查看' : undefined}
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        handleQuickSettle(order);
-                                      }}
-                                      className={`relative inline-flex h-5 w-9 flex-shrink-0 rounded-full border-2 border-transparent transition-colors focus:outline-none disabled:cursor-not-allowed disabled:opacity-55 ${order.settled ? 'bg-emerald-500' : 'bg-gray-200'}`}
+                                      onClick={() => handleQuickSettle(order)}
+                                      className={`relative inline-flex h-6 w-11 flex-shrink-0 rounded-full border-2 border-transparent transition-colors focus:outline-none disabled:cursor-not-allowed disabled:opacity-55 ${order.settled ? 'bg-emerald-500' : 'bg-gray-200'}`}
                                     >
-                                      <span className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition ${order.settled ? 'translate-x-4' : 'translate-x-0'}`} />
+                                      <span className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition ${order.settled ? 'translate-x-5' : 'translate-x-0'}`} />
                                     </button>
                                   </div>
-                                  <div className="flex items-center gap-1">
-                                    <span className={`text-[10px] font-medium ${order.pickupSettled ? 'text-emerald-600' : 'text-gray-500'}`}>
+                                  <div className="flex items-center gap-1.5">
+                                    <span className={`text-xs font-medium ${order.pickupSettled ? 'text-emerald-600' : 'text-gray-400'}`}>
                                       {order.pickupSettled ? '拿货已结' : '拿货未结'}
                                     </span>
                                     <button
@@ -1890,203 +1648,37 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
                                       aria-checked={order.pickupSettled}
                                       disabled={!canSettle}
                                       title={!canSettle ? '无结账权限，仅可查看' : undefined}
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        openPickupSettleModal(order);
-                                      }}
-                                      className={`relative inline-flex h-5 w-9 flex-shrink-0 rounded-full border-2 border-transparent transition-colors focus:outline-none disabled:cursor-not-allowed disabled:opacity-55 ${order.pickupSettled ? 'bg-emerald-500' : 'bg-gray-200'}`}
+                                      onClick={() => openPickupSettleModal(order)}
+                                      className={`relative inline-flex h-6 w-11 flex-shrink-0 rounded-full border-2 border-transparent transition-colors focus:outline-none disabled:cursor-not-allowed disabled:opacity-55 ${order.pickupSettled ? 'bg-emerald-500' : 'bg-gray-200'}`}
                                     >
-                                      <span className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition ${order.pickupSettled ? 'translate-x-4' : 'translate-x-0'}`} />
+                                      <span className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition ${order.pickupSettled ? 'translate-x-5' : 'translate-x-0'}`} />
                                     </button>
                                   </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => openActionMenu(order)}
+                                    className="rounded-full border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-600 active:bg-gray-100"
+                                  >
+                                    更多
+                                  </button>
                                 </div>
                               </div>
-                              <div className={`flex flex-shrink-0 flex-col justify-center self-center text-xs font-medium text-[#FF5000] ${isRead ? 'grayscale-[0.8]' : ''}`}>
-                                <span>¥</span>{order.price}
-                              </div>
-                            </div>
-                          )}
-
-                          {showFull && (
- <>
-                              {/** 2. Product Block */}
-                              <div className="flex gap-3">
-                                <div
-                                  className="relative h-20 w-20 flex-shrink-0 overflow-hidden rounded-lg border border-gray-100 bg-gray-100"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    const imgs = getOrderImages(order);
-                                    if (imgs.length > 0) setOverlayImages({ urls: imgs, index: 0 });
-                                  }}
-                                >
-                                  {getOrderImages(order).length > 0 ? (
-                                    <img src={getOrderImages(order)[0]} alt="" className="h-full w-full object-cover" />
-                                  ) : (
-                                    <div className="flex h-full w-full items-center justify-center text-gray-300"><FileText size={20} /></div>
-                                  )}
-                                  {getOrderImages(order).length > 1 && (
-                                    <div className="absolute bottom-0 right-0 rounded-tl-md bg-black/60 px-1 text-[9px] text-white">
-                                      {getOrderImages(order).length}
-                                    </div>
-                                  )}
-                                </div>
-                                <div className={`flex min-w-0 flex-1 flex-col justify-between ${isRead ? 'grayscale-[0.8]' : ''}`}>
-                                  <div>
-                                    <div className="line-clamp-2 text-sm font-medium leading-relaxed text-gray-900" title={getProductDisplayName(order)}>
-                                      {getProductDisplayName(order)}
-                                    </div>
-                                    {order.productName && (
-                                      <div className="mt-1 inline-flex max-w-full rounded bg-gray-50 px-2 py-1 text-sm font-semibold text-gray-600 sm:px-1.5 sm:py-0.5 sm:text-[10px] sm:font-normal sm:text-gray-500">
-                                        <span className="truncate">规格: {order.productName}</span>
-                                      </div>
-                                    )}
-                                  </div>
-                                  <div className="mt-1 flex items-baseline justify-between">
-                                    <div className="font-medium text-[#FF5000]">
-                                      <span className="text-xs">¥</span><span className="text-lg">{order.price}</span>
-                                    </div>
-                                    <div className="text-xs text-gray-400">x{order.quantity}</div>
-                                  </div>
-                                </div>
-                              </div>
-
-                              {/** 3. Details Box */}
-                              <div className={`flex flex-col gap-1.5 rounded-lg bg-gray-50 p-3 text-xs text-gray-600 ${isRead ? 'grayscale-[0.8]' : ''}`} onClick={(e) => e.stopPropagation()}>
-                                {order.status === OrderStatus.PENDING_EXCEPTION && (
-                                  <div className="-mx-0.5 flex items-start gap-2 rounded-md border border-red-100 bg-red-50 px-2 py-2">
-                                    <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0 text-red-600" aria-hidden />
-                                    <div className="min-w-0 flex-1">
-                                      <div className="text-xs font-semibold text-red-800">待处理异常</div>
-                                      {order.exceptionNote?.trim() ? (
-                                        <div className="mt-1 break-words text-xs text-red-700/90">{order.exceptionNote}</div>
-                                      ) : null}
-                                    </div>
-                                  </div>
-                                )}
-                                {order.stockType && (
-                                  <div className="flex gap-2">
-                                    <span className="w-8 flex-shrink-0 text-gray-400">货源</span>
-                                    <span className={order.stockType === StockType.IN_STOCK ? 'text-green-600' : 'text-blue-600'}>
-                                      {getStockTypeText(order.stockType)}
-                                    </span>
-                                  </div>
-                                )}
-                                {canViewCost && (
-                                  <div className="flex items-center gap-2">
-                                    <span className="w-8 flex-shrink-0 text-gray-400">成本</span>
-                                    <span
-                                      className="cursor-pointer font-medium text-gray-800 underline decoration-dotted decoration-gray-400 underline-offset-2"
-                                      onClick={() => {
-                                        setQuickSettleModal({
-                                          open: true,
-                                          orderId: order.id,
-                                          action: 'settle',
-                                          costPrice: order.costPrice != null ? String(order.costPrice) : '',
-                                          shippingCost: order.shippingCost != null ? String(order.shippingCost) : ''
-                                        });
-                                      }}
-                                    >
-                                      {order.costPrice != null ? `¥${order.costPrice}` : '点击填写'}
-                                    </span>
-                                  </div>
-                                )}
-                                <div className="flex gap-2">
-                                  <span className="w-8 flex-shrink-0 text-gray-400">账号</span>
-                                  <span className="truncate">
-                                    {order.createdBy?.name || '-'}
-                                    <span className="mx-1 text-gray-300">|</span>
-                                    WX: {order.wechatAccount?.accountName || '-'}
-                                  </span>
-                                </div>
-                                {order.createdAt && (
-                                  <div className="flex gap-2">
-                                    <span className="w-8 flex-shrink-0 text-gray-400">时间</span>
-                                    <span className="text-gray-500">
-                                      {(() => {
-                                        const d = new Date(order.createdAt);
-                                        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-                                      })()}
-                                    </span>
-                                  </div>
-                                )}
-                              </div>
-
-                              {/** 4. Footer */}
-                              {!mobileSelectMode && (
-                                <div className={`flex items-center justify-between pt-1 ${isRead ? 'grayscale-[0.8]' : ''}`} onClick={(e) => e.stopPropagation()}>
-                                  <div className="flex items-center gap-1 pl-1 text-xs text-gray-400">
-                                    {isRead && (
-                                      <span
-                                        role="button"
-                                        tabIndex={0}
-                                        onClick={(e) => { e.stopPropagation(); toggleOrderUnread(order.id); }}
-                                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); toggleOrderUnread(order.id); } }}
-                                        className="inline-block h-2 w-2 flex-shrink-0 cursor-pointer rounded-full bg-green-500 hover:bg-green-600"
-                                        title="点击取消已读"
-                                        aria-label="取消已读"
-                                      />
-                                    )}
-                                    {isRead ? '已读' : ''}
-                                  </div>
-                                  <div className="flex flex-wrap items-center gap-2">
-                                    <div className="flex items-center gap-1.5">
-                                      <span className={`text-xs font-medium ${order.settled ? 'text-emerald-600' : 'text-gray-400'}`}>
-                                        {order.settled ? '已结账' : '未结账'}
-                                      </span>
-                                      <button
-                                        type="button"
-                                        role="switch"
-                                        aria-checked={order.settled}
-                                        disabled={!canSettle}
-                                        title={!canSettle ? '无结账权限，仅可查看' : undefined}
-                                        onClick={() => handleQuickSettle(order)}
-                                        className={`relative inline-flex h-6 w-11 flex-shrink-0 rounded-full border-2 border-transparent transition-colors focus:outline-none disabled:cursor-not-allowed disabled:opacity-55 ${order.settled ? 'bg-emerald-500' : 'bg-gray-200'}`}
-                                      >
-                                        <span className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition ${order.settled ? 'translate-x-5' : 'translate-x-0'}`} />
-                                      </button>
-                                    </div>
-                                    <div className="flex items-center gap-1.5">
-                                      <span className={`text-xs font-medium ${order.pickupSettled ? 'text-emerald-600' : 'text-gray-400'}`}>
-                                        {order.pickupSettled ? '拿货已结' : '拿货未结'}
-                                      </span>
-                                      <button
-                                        type="button"
-                                        role="switch"
-                                        aria-checked={order.pickupSettled}
-                                        disabled={!canSettle}
-                                        title={!canSettle ? '无结账权限，仅可查看' : undefined}
-                                        onClick={() => openPickupSettleModal(order)}
-                                        className={`relative inline-flex h-6 w-11 flex-shrink-0 rounded-full border-2 border-transparent transition-colors focus:outline-none disabled:cursor-not-allowed disabled:opacity-55 ${order.pickupSettled ? 'bg-emerald-500' : 'bg-gray-200'}`}
-                                      >
-                                        <span className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition ${order.pickupSettled ? 'translate-x-5' : 'translate-x-0'}`} />
-                                      </button>
-                                    </div>
-                                    <button
-                                      type="button"
-                                      onClick={() => openActionMenu(order)}
-                                      className="rounded-full border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-600 active:bg-gray-100"
-                                    >
-                                      更多
-                                    </button>
-                                  </div>
-                                </div>
-                              )}
-                            </>
-                          )}
-                        </div>
+                            )}
+                          </>
+                        )}
                       </div>
                     </div>
-                  );
-                })
-              }
-              {hasMore && <div ref={loadMoreSentinelRef} className="h-4" />}
-              {loadingMore && <div className="py-3 text-center text-sm text-gray-400">加载中...</div>}
-            </div>
-          )}
-        </PullToRefresh>
-      </div>
+                  </div>
+                );
+              })
+            }
+            {hasMore && <div ref={loadMoreSentinelRef} className="h-4" />}
+            {loadingMore && <div className="py-3 text-center text-sm text-gray-400">加载中...</div>}
+          </div>
+        )}
+      </PullToRefresh>
 
-      {/* 图片查看Modal：支持多图左右切换，右下角明显下载按钮（层级高于订单详情弹层） */}
+      {/* 图片查看Modal */}
       {overlayImages && overlayImages.urls.length > 0 && (
         <div
           className="fixed inset-0 bg-black bg-opacity-75 z-[10000] flex items-center justify-center p-4"
@@ -2158,13 +1750,11 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
         </div>
       )}
 
-      {/* Desktop Table View (Simplified for brevity, assumes keep existing functionality but hooked to updated callbacks if needed) */}
-      {/* Desktop View: Card List (Taobao style) */}
-      <div ref={desktopListScrollRef} className="hidden md:block flex-1 overflow-y-auto bg-gray-50 p-6">
+      {/* Desktop Table View */}
+      <div ref={desktopListScrollRef} className="hidden">
         <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-2 2xl:grid-cols-3 gap-6">
           {filteredOrders.map(order => (
             <div key={order.id} className={`bg-white rounded-xl shadow-sm border overflow-hidden hover:shadow-md hover:border-indigo-200 transition-all flex flex-col ${order.status === OrderStatus.PENDING_EXCEPTION ? 'border-gray-100 border-l-4 border-l-red-500' : 'border-gray-100'} ${urlOrderId === order.id ? 'ring-2 ring-indigo-500' : ''}`}>
-              {/* Header: Order Info & Status */}
               <div className="px-5 py-3 border-b border-gray-50 flex justify-between items-center bg-gray-50/50">
                 <div className="flex items-center gap-3 text-sm text-gray-500">
                   <span className="font-mono text-gray-400">#{order.orderNo || order.id.slice(0, 8)}</span>
@@ -2194,9 +1784,7 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
                 </div>
               )}
 
-              {/* Body: 图左文右，文字高度与图片一致，无图片下留白 */}
               <div className="p-5 flex gap-4 items-stretch">
-                {/* 图片：左侧固定尺寸 */}
                 <div className="w-32 h-32 flex-shrink-0 bg-gray-100 rounded-lg overflow-hidden relative group cursor-pointer ring-1 ring-black/5"
                   onClick={() => { const imgs = getOrderImages(order); if (imgs.length > 0) setOverlayImages({ urls: imgs, index: 0 }); }}>
                   {getOrderImages(order).length > 0 ? (
@@ -2216,7 +1804,6 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
                   )}
                 </div>
 
-                {/* 文字：右侧，高度与图片同高 h-32，内容紧凑 */}
                 <div className="flex-1 min-w-0 h-32 flex flex-col justify-between overflow-hidden">
                   <div className="min-h-0">
                     <h3 className="font-bold text-gray-800 text-base leading-tight line-clamp-2" title={getProductDisplayName(order)}>{getProductDisplayName(order)}</h3>
@@ -2273,7 +1860,6 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
                 </div>
               )}
 
-              {/* Footer: Tracking or Notes */}
               {(order.trackingNumber || order.notes) && (
                 <div className="px-5 py-3 bg-gray-50 border-t border-gray-100 text-xs text-gray-500 flex flex-col gap-1.5">
                   {order.trackingNumber && (
@@ -2297,24 +1883,18 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
         </div>
       </div>
 
-      {/* --- Action Modal / Bottom Sheet (Rendered via Portal) --- */}
+      {/* --- Action Modal / Bottom Sheet --- */}
       {actionMode !== 'none' && selectedOrder && createPortal(
         <div className="fixed inset-0 z-[9999] flex items-end md:items-center justify-center pointer-events-none">
-          {/* Backdrop：淡入，减少闪一下 */}
           <div
             className="absolute inset-0 bg-black/60 pointer-events-auto animate-[backdrop-fade-in_0.2s_ease-out]"
             onClick={closeActionMenu}
           />
-
-          {/* Bottom Sheet / Modal Content：底部滑入，使用独立合成层减少闪动 */}
           <div className="bg-white w-full md:max-w-md md:rounded-2xl rounded-t-3xl shadow-2xl overflow-hidden md:animate-[fade-in_0.2s_ease-out] max-h-[90vh] flex flex-col pointer-events-auto relative z-10 will-change-transform md:will-change-auto animate-[bottom-sheet-slide-up_0.25s_ease-out]">
-
-            {/* Drag Handle (Mobile Visual Cue) */}
             <div className="md:hidden w-full flex justify-center pt-3 pb-1" onClick={closeActionMenu}>
               <div className="w-12 h-1.5 bg-gray-200 rounded-full" />
             </div>
 
-            {/* Header */}
             <div className="flex justify-between items-center px-5 py-3 border-b border-gray-50 bg-white sticky top-0 z-20">
               <h3 className="text-lg font-bold text-gray-800">
                 {actionMode === 'menu' ? '订单详情' :
@@ -2332,12 +1912,9 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
               </button>
             </div>
 
-            {/* Scrollable Content */}
             <div className="overflow-y-auto p-5 space-y-5 overscroll-contain">
-              {/* --- MENU MODE：订单详情 + 操作入口 --- */}
               {actionMode === 'menu' && (
                 <div className="space-y-6">
-                  {/* 顶部状态栏（顾客信息） */}
                   <div className={`p-3 rounded-lg flex justify-between items-center ${selectedOrder.status === OrderStatus.PENDING_EXCEPTION ? 'bg-red-50 border border-red-200' : 'bg-blue-50'}`}>
                     <div className="min-w-0 overflow-hidden flex-1">
                       <div className={`text-xs ${selectedOrder.status === OrderStatus.PENDING_EXCEPTION ? 'text-red-700' : 'text-gray-500'}`}>当前状态</div>
@@ -2349,25 +1926,23 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
                         <span className="font-bold flex-shrink-0"> 的订单</span>
                       </div>
                     </div>
-                    <span className={`text-xs font-medium px-2 py-1 rounded-full ${
-                      selectedOrder.status === OrderStatus.PENDING_EXCEPTION ? 'bg-red-100 text-red-700' :
-                      selectedOrder.status === OrderStatus.PENDING_SHIP ? 'bg-blue-100 text-blue-700' :
-                      selectedOrder.status === OrderStatus.SHIPPED ? 'bg-purple-100 text-purple-700' :
-                      selectedOrder.status === OrderStatus.COMPLETED ? 'bg-green-100 text-green-700' :
-                      selectedOrder.status === OrderStatus.RETURN_EXCHANGE ? 'bg-orange-100 text-orange-700' :
-                      'bg-gray-100 text-gray-700'
-                    }`}>
+                    <span className={`text-xs font-medium px-2 py-1 rounded-full ${selectedOrder.status === OrderStatus.PENDING_EXCEPTION ? 'bg-red-100 text-red-700' :
+                        selectedOrder.status === OrderStatus.PENDING_SHIP ? 'bg-blue-100 text-blue-700' :
+                          selectedOrder.status === OrderStatus.SHIPPED ? 'bg-purple-100 text-purple-700' :
+                            selectedOrder.status === OrderStatus.COMPLETED ? 'bg-green-100 text-green-700' :
+                              selectedOrder.status === OrderStatus.RETURN_EXCHANGE ? 'bg-orange-100 text-orange-700' :
+                                'bg-gray-100 text-gray-700'
+                      }`}>
                       {getOrderStatusDisplayText(selectedOrder)}
                     </span>
                   </div>
 
-                  {/* 复制功能区：放在顾客信息下面；发货页显示复制物流单号，订单页不显示 */}
                   <div className="flex flex-wrap gap-2">
                     {mode === 'delivery' && selectedOrder.trackingNumber && (
                       <button
                         onClick={() => {
                           if (navigator.clipboard) {
-                          navigator.clipboard.writeText(selectedOrder.trackingNumber!).then(() => staticDialog.alert('已复制', '物流单号已复制'));
+                            navigator.clipboard.writeText(selectedOrder.trackingNumber!).then(() => staticDialog.alert('已复制', '物流单号已复制'));
                           }
                         }}
                         className="py-2 px-3 bg-indigo-50 text-indigo-700 rounded-lg text-xs font-medium hover:bg-indigo-100 border border-indigo-100"
@@ -2398,7 +1973,6 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
                     </button>
                   </div>
 
-                  {/* 操作按钮区：编辑订单、发货、处理异常、退换货、调货、删除订单 */}
                   <div className="pt-1 space-y-2">
                     {canEdit && (
                       <button
@@ -2435,7 +2009,6 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
                       </button>
                     )}
 
-                    {/* 待发货、待处理异常、退换货中均可发货/重新发货 */}
                     {canShip && (selectedOrder.status === OrderStatus.PENDING_SHIP ||
                       selectedOrder.status === OrderStatus.PENDING_EXCEPTION ||
                       selectedOrder.status === OrderStatus.RETURN_EXCHANGE) && (
@@ -2546,7 +2119,6 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
                     )}
                   </div>
 
-                  {/* 关键信息：苹果/淘宝风格卡片列表（名称/规格/价格移到底部） */}
                   <div className="rounded-2xl bg-white border border-gray-100 overflow-hidden shadow-sm">
                     <div className="flex items-center justify-between px-4 py-3.5 border-b border-gray-50">
                       <span className="text-sm text-gray-500">数量</span>
@@ -2572,7 +2144,6 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
                     )}
                   </div>
 
-                  {/* 发货/凭证修改记录：折叠列表，默认折叠 */}
                   {selectedOrder.status === OrderStatus.SHIPPED && (selectedOrder.shippingModifyLogs?.length ?? 0) > 0 && (
                     <div className="rounded-2xl bg-white border border-gray-100 overflow-hidden shadow-sm mt-3">
                       <button
@@ -2623,7 +2194,6 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
                     </div>
                   )}
 
-                  {/* 结账与拿货：全员可见开关状态；仅 order:settle 可操作 */}
                   {(onSettleOrder || onPickupSettleOrder) && (
                     <div className="rounded-2xl bg-white border border-gray-100 overflow-hidden shadow-sm mt-3 p-4 space-y-3">
                       <div className="flex flex-wrap gap-4">
@@ -2671,12 +2241,12 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
                           </div>
                         )}
                       </div>
-                        {onPickupSettleOrder && !!selectedOrder.pickupSettledNote?.trim() && (
-                          <p className="text-xs text-gray-600 pt-2 border-t border-gray-100 mt-2 whitespace-pre-wrap">
-                            <span className="text-gray-500">拿货备注：</span>
-                            {selectedOrder.pickupSettledNote}
-                          </p>
-                        )}
+                      {onPickupSettleOrder && !!selectedOrder.pickupSettledNote?.trim() && (
+                        <p className="text-xs text-gray-600 pt-2 border-t border-gray-100 mt-2 whitespace-pre-wrap">
+                          <span className="text-gray-500">拿货备注：</span>
+                          {selectedOrder.pickupSettledNote}
+                        </p>
+                      )}
                       {onSettleOrder && (
                         <div>
                           <label className="block text-sm font-medium text-gray-700 mb-1">结账备注</label>
@@ -2714,7 +2284,6 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
                     </div>
                   )}
 
-                  {/* 成本区块：有 order:view-cost 或 order:cost 时显示；仅 order:cost 可编辑 */}
                   {canViewCost && (
                     <div className="rounded-2xl bg-white border border-gray-100 overflow-hidden shadow-sm mt-3 p-4 space-y-3">
                       <div className="text-sm font-medium text-gray-700">成本与盈利</div>
@@ -2784,7 +2353,6 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
                     </div>
                   )}
 
-                  {/* 备注区：异常 / 退换货 / 调货 / 通用备注 */}
                   {(selectedOrder.exceptionNote ||
                     selectedOrder.refundReason ||
                     selectedOrder.toOrderNote ||
@@ -2817,7 +2385,6 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
                       </div>
                     )}
 
-                  {/* 订单截图：主订单图片，点击打开预览再下载 */}
                   {getOrderImages(selectedOrder).length > 0 && (
                     <div className="space-y-2">
                       <div className="text-xs font-medium text-gray-600">订单截图</div>
@@ -2840,7 +2407,6 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
                     </div>
                   )}
 
-                  {/* 底部：名称/规格/价格、发货凭证（相关图片） */}
                   <div className="rounded-2xl bg-white border border-gray-100 overflow-hidden shadow-sm mt-3 space-y-0">
                     {selectedOrder.brand && (
                       <div className="flex items-center justify-between px-4 py-3.5 border-b border-gray-50">
@@ -2903,7 +2469,6 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
                 </div>
               )}
 
-              {/* --- SHIP MODE --- */}
               {actionMode === 'ship' && (
                 <div className="p-4 space-y-4">
                   <div>
@@ -2938,7 +2503,6 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
                 </div>
               )}
 
-              {/* --- COMPLETE MODE --- */}
               {actionMode === 'complete' && (
                 <div className="p-4 space-y-4">
                   <div>
@@ -2973,7 +2537,6 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
                 </div>
               )}
 
-              {/* --- EXCEPTION MODE --- */}
               {actionMode === 'exception' && (
                 <div className="p-4 space-y-4">
                   <div>
@@ -3008,7 +2571,6 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
                 </div>
               )}
 
-              {/* --- REFUND MODE --- */}
               {actionMode === 'refund' && (
                 <div className="p-4 space-y-4">
                   <div>
@@ -3043,7 +2605,6 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
                 </div>
               )}
 
-              {/* --- TO ORDER MODE --- */}
               {actionMode === 'toOrder' && (
                 <div className="p-4 space-y-4">
                   <div>
@@ -3078,7 +2639,6 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
                 </div>
               )}
 
-              {/* Enhanced Action Form Fields (Shared Injector) */}
               {(['ship', 'exception', 'refund', 'toOrder'].includes(actionMode)) && (
                 <div className="px-4 pb-0 -mt-2">
                   <label className="block text-xs font-bold text-gray-500 uppercase mb-1">售出微信号 (可修改)</label>
@@ -3100,7 +2660,6 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
                 </div>
               )}
 
-              {/* --- EDIT MODE（样式与上传订单页一致）--- */}
               {actionMode === 'edit' && (
                 <div className="p-4 space-y-4">
                   <div className="grid grid-cols-2 gap-4">
@@ -3224,7 +2783,6 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
                     />
                   </div>
 
-                  {/* 现有图片列表：点击图片预览大图，仅点右上角叉删除 */}
                   <div>
                     <label className="block text-xs font-bold text-gray-500 uppercase mb-2">
                       已有截图
@@ -3277,7 +2835,6 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
                     </div>
                   </div>
 
-                  {/* 新增图片上传：与上传订单页一致，缩略图展示，点图预览、仅叉删除 */}
                   <div>
                     <label className="block text-xs font-bold text-gray-500 uppercase mb-1">
                       新增截图
@@ -3386,12 +2943,9 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
         document.body
       )}
 
-      {/* Quick Settle Cost Modal */}
       {quickSettleModal.open && createPortal(
         <div className="fixed inset-0 z-[10002] flex items-end md:items-center justify-center p-0 md:p-4">
-          {/* Backdrop */}
           <div className="absolute inset-0 bg-black/60" onClick={() => setQuickSettleModal(prev => ({ ...prev, open: false }))} />
-          {/* Modal Body */}
           <div className="relative z-10 bg-white w-full md:max-w-sm md:rounded-2xl rounded-t-3xl shadow-2xl p-5 animate-[bottom-sheet-slide-up_0.25s_ease-out] md:animate-[fade-in_0.2s_ease-out]">
             <div className="mb-4">
               <h3 className="text-lg font-bold text-gray-900">填写成本</h3>
@@ -3441,7 +2995,6 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
         document.body
       )}
 
-      {/* 反向切换确认弹窗：已结账→未结账、拿货已结→拿货未结（项目设计样式） */}
       {confirmReverseModal.open && confirmReverseModal.order && createPortal(
         <div className="fixed inset-0 z-[10002] flex items-end md:items-center justify-center p-0 md:p-4">
           <div
@@ -3471,7 +3024,7 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
                       setConfirmReverseModal(prev => ({ ...prev, open: false, order: null }));
                       onRefresh?.();
                       toggleOrderRead(orderId);
-                      orderApi.getStats().then(setOrderStats).catch(() => {});
+                      orderApi.getStats().then(setOrderStats).catch(() => { });
                     })
                     .catch((e: any) => alert(e?.message || '操作失败'));
                 }}
@@ -3535,7 +3088,6 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
         document.body
       )}
 
-      {/* 同客户订单提醒：自定义弹窗（非系统 alert），带缩小版订单卡片 */}
       {sameCustomerModalOpen && createPortal(
         <div className="fixed inset-0 z-[10002] flex items-end md:items-center justify-center p-0 md:p-4">
           <div
@@ -3610,13 +3162,11 @@ export const OrderList: React.FC<OrderListProps> = ({ orders, role, permissions 
         document.body
       )}
 
-      {/* 复制成功轻提示 */}
       {showCopyToast && (
         <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-[10003] px-4 py-2 rounded-lg bg-gray-900/90 text-white text-sm shadow-lg animate-[fade-in_0.2s_ease-out]">
           复制成功
         </div>
       )}
-
     </div>
   );
 };

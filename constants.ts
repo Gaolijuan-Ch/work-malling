@@ -89,7 +89,7 @@ export const MOCK_FINANCE_DATA: FinanceStat[] = [
 
 /** 导航项：permission 单权限；permissionAny 满足其一即显示 */
 export const NAV_ITEMS = [
-  { label: '仪表盘', path: '/', icon: LayoutDashboard, permission: 'dashboard:view' },
+  { label: '', path: '/', icon: LayoutDashboard, permission: 'dashboard:view' },
   { label: '订单列表', path: '/orders', icon: ShoppingCart, permission: 'order:view' },
   { label: '上传订单', path: '/upload', icon: Upload, permission: 'order:add' },
   { label: '发货管理', path: '/delivery', icon: Package, permission: 'order:ship' },
